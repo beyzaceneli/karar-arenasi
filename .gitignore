@@ -9,3 +9,6 @@ coverage/
 # Vercel
 .vercel/
 node_modules
+
+# Build output
+dist/
