@@ -1,7 +1,17 @@
 
-import { Swords, Sparkles } from 'lucide-react';
+import {
+  Swords,
+  Sparkles,
+  House,
+} from 'lucide-react';
 
-function Header() {
+import Button from './Button';
+
+interface HeaderProps {
+  onHome?: () => void;
+}
+
+function Header({ onHome }: HeaderProps) {
   return (
     <header className="w-full border-b-2 border-dark bg-background">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6 sm:py-4 lg:px-8">
@@ -19,10 +29,29 @@ function Header() {
           </span>
         </div>
 
-        <Sparkles
-          className="hidden size-5 shrink-0 text-primary min-[360px]:block sm:size-6"
-          aria-hidden="true"
-        />
+        {onHome ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onHome}
+            className="shrink-0"
+            aria-label="Ana menüye dön"
+          >
+            <House
+              size={18}
+              aria-hidden="true"
+            />
+
+            <span className="hidden sm:inline">
+              Ana Menü
+            </span>
+          </Button>
+        ) : (
+          <Sparkles
+            className="hidden size-5 shrink-0 text-primary min-[360px]:block sm:size-6"
+            aria-hidden="true"
+          />
+        )}
 
       </div>
     </header>

@@ -1,84 +1,180 @@
 
-import { useState } from 'react';
+import {
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+} from 'react-router-dom';
 
-import Header from './components/Header';
-import ConfirmModal from './components/ConfirmModal';
+import ModeSelectionPage from './pages/ModeSelectionPage';
+import SoloGamePage from './pages/SoloGamePage';
+import AuthPage from './pages/AuthPage';
+import OnlineHomePage from './pages/OnlineHomePage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
+import UpgradeAccountPage from './pages/UpgradeAccountPage';
+import NotFoundPage from './pages/NotFoundPage';
 
-import HomePage from './pages/HomePage';
-import BattlePage from './pages/BattlePage';
-import WinnerPage from './pages/WinnerPage';
+import AuthGuard from './routes/guards/AuthGuard';
+import GuestGuard from './routes/guards/GuestGuard';
+import RecoveryGuard from './routes/guards/RecoveryGuard';
+import UpgradeGuard from './routes/guards/UpgradeGuard';
 
-import useTournament from './features/tournament/hooks/useTournament';
+import { useAuth } from './features/auth/hooks/useAuth';
+
+import { ROUTES } from './routes/route.constants';
 
 function App() {
-  const [isExitModalOpen, setIsExitModalOpen] =
-    useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   const {
-    status,
-    currentRound,
-    currentMatch,
-    winner,
-    progress,
-    totalMatches,
-    completedMatches,
-    startTournament,
-    selectWinner,
-    resetTournament,
-  } = useTournament();
+    isLoading,
+    isAuthenticated,
+    isPasswordRecovery,
+  } = useAuth();
 
-  const handleBack = () => {
-    setIsExitModalOpen(true);
+  const goHome = () => {
+    navigate(ROUTES.HOME);
   };
 
-  const handleCancelExit = () => {
-    setIsExitModalOpen(false);
+  const goSolo = () => {
+    navigate(ROUTES.SOLO);
   };
 
-  const handleConfirmExit = () => {
-    setIsExitModalOpen(false);
-    resetTournament();
+  const goOnline = () => {
+    navigate(ROUTES.ONLINE);
   };
+
+  const goAuth = () => {
+    navigate(ROUTES.AUTH);
+  };
+
+  const goPasswordRecovery = () => {
+    navigate(ROUTES.RESET_PASSWORD);
+  };
+
+  const goUpgradeAccount = () => {
+    navigate(ROUTES.UPGRADE_ACCOUNT);
+  };
+
+  const handleAuthSuccess = () => {
+    navigate(ROUTES.ONLINE, {
+      replace: true,
+    });
+  };
+
+  const handleLogout = () => {
+    navigate(ROUTES.AUTH, {
+      replace: true,
+    });
+  };
+
+  const handlePasswordResetSuccess = () => {
+    navigate(ROUTES.AUTH, {
+      replace: true,
+    });
+  };
+
+  const handleUpgradeSuccess = () => {
+    navigate(ROUTES.ONLINE, {
+      replace: true,
+    });
+  };
+
+  if (
+    !isLoading &&
+    isAuthenticated &&
+    isPasswordRecovery &&
+    location.pathname !== ROUTES.RESET_PASSWORD
+  ) {
+    return (
+      <Navigate
+        to={ROUTES.RESET_PASSWORD}
+        replace
+      />
+    );
+  }
 
   return (
     <div className="min-h-dvh w-full min-w-0 bg-background">
-      <Header />
-
-      {status === 'idle' && (
-        <HomePage onStart={startTournament} />
-      )}
-
-      {status === 'playing' &&
-        currentMatch &&
-        currentRound && (
-          <BattlePage
-            match={currentMatch}
-            round={currentRound}
-            progress={progress}
-            totalMatches={totalMatches}
-            completedMatches={completedMatches}
-            onSelectWinner={selectWinner}
-            onBack={handleBack}
-          />
-        )}
-
-      {status === 'completed' && winner && (
-        <WinnerPage
-          winner={winner}
-          totalMatches={totalMatches}
-          onRestart={resetTournament}
+      <Routes>
+        <Route
+          path={ROUTES.HOME}
+          element={
+            <ModeSelectionPage
+              onSoloPlay={goSolo}
+              onOnlinePlay={goOnline}
+            />
+          }
         />
-      )}
 
-      <ConfirmModal
-        isOpen={isExitModalOpen}
-        title="Turnuvadan ayrılmak istiyor musun?"
-        description="Mevcut turnuvan ve yaptığın seçimler silinecek. Bu işlem geri alınamaz."
-        confirmText="Turnuvadan Ayrıl"
-        cancelText="Turnuvaya Devam Et"
-        onConfirm={handleConfirmExit}
-        onCancel={handleCancelExit}
-      />
+        <Route
+          path={ROUTES.SOLO}
+          element={
+            <SoloGamePage
+              onGoHome={goHome}
+            />
+          }
+        />
+
+        <Route
+          path={ROUTES.AUTH}
+          element={
+            <GuestGuard>
+              <AuthPage
+                onBack={goHome}
+                onSuccess={handleAuthSuccess}
+                onPasswordRecovery={goPasswordRecovery}
+                onUpgradeAccount={goUpgradeAccount}
+              />
+            </GuestGuard>
+          }
+        />
+
+        <Route
+          path={ROUTES.ONLINE}
+          element={
+            <AuthGuard>
+              <OnlineHomePage
+                onBack={goHome}
+                onLogin={goAuth}
+                onLogout={handleLogout}
+                onUpgradeAccount={goUpgradeAccount}
+                onPasswordRecovery={goPasswordRecovery}
+              />
+            </AuthGuard>
+          }
+        />
+
+        <Route
+          path={ROUTES.RESET_PASSWORD}
+          element={
+            <RecoveryGuard>
+              <ResetPasswordPage
+                onLogin={handlePasswordResetSuccess}
+              />
+            </RecoveryGuard>
+          }
+        />
+
+        <Route
+          path={ROUTES.UPGRADE_ACCOUNT}
+          element={
+            <UpgradeGuard>
+              <UpgradeAccountPage
+                onBack={goOnline}
+                onSuccess={handleUpgradeSuccess}
+              />
+            </UpgradeGuard>
+          }
+        />
+
+        <Route
+          path="*"
+          element={<NotFoundPage />}
+        />
+      </Routes>
     </div>
   );
 }
