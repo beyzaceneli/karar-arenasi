@@ -4,6 +4,8 @@ export const ROUTES = {
   SOLO: '/solo',
   AUTH: '/auth',
   ONLINE: '/online',
+  CREATE_ROOM: '/online/create',
+  JOIN_ROOM: '/online/join',
   RESET_PASSWORD: '/reset-password',
   UPGRADE_ACCOUNT: '/upgrade-account',
 } as const;

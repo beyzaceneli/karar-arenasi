@@ -1,11 +1,18 @@
 
 import type { ReactNode } from 'react';
 
-import { Navigate } from 'react-router-dom';
+import {
+  Navigate,
+  useLocation,
+} from 'react-router-dom';
 
 import { useAuth } from '../../features/auth/hooks/useAuth';
 
 import { ROUTES } from '../route.constants';
+
+import {
+  getAuthReturnPath,
+} from '../route.utils';
 
 import AuthLoading from './AuthLoading';
 
@@ -13,9 +20,11 @@ interface GuestGuardProps {
   children: ReactNode;
 }
 
-function GuestGuard({
+export default function GuestGuard({
   children,
 }: GuestGuardProps) {
+  const location = useLocation();
+
   const {
     isLoading,
     isAuthenticated,
@@ -53,12 +62,14 @@ function GuestGuard({
     );
   }
 
+  const returnPath = getAuthReturnPath(
+    location.search,
+  );
+
   return (
     <Navigate
-      to={ROUTES.ONLINE}
+      to={returnPath}
       replace
     />
   );
 }
-
-export default GuestGuard;

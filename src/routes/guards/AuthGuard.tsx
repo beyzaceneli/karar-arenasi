@@ -1,11 +1,18 @@
 
 import type { ReactNode } from 'react';
 
-import { Navigate } from 'react-router-dom';
+import {
+  Navigate,
+  useLocation,
+} from 'react-router-dom';
 
 import { useAuth } from '../../features/auth/hooks/useAuth';
 
 import { ROUTES } from '../route.constants';
+
+import {
+  createAuthRedirectPath,
+} from '../route.utils';
 
 import AuthLoading from './AuthLoading';
 
@@ -13,9 +20,11 @@ interface AuthGuardProps {
   children: ReactNode;
 }
 
-function AuthGuard({
+export default function AuthGuard({
   children,
 }: AuthGuardProps) {
+  const location = useLocation();
+
   const {
     isLoading,
     isAuthenticated,
@@ -29,9 +38,12 @@ function AuthGuard({
   }
 
   if (!isAuthenticated) {
+    const returnPath =
+      location.pathname + location.search;
+
     return (
       <Navigate
-        to={ROUTES.AUTH}
+        to={createAuthRedirectPath(returnPath)}
         replace
       />
     );
@@ -60,5 +72,3 @@ function AuthGuard({
 
   return <>{children}</>;
 }
-
-export default AuthGuard;

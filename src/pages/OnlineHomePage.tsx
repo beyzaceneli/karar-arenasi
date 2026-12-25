@@ -1,31 +1,29 @@
 
 import { useRef, useState } from 'react';
-
 import {
-  Users,
-  UserRound,
-  UserRoundCheck,
   ArrowLeft,
-  ArrowRight,
+  ArrowUpRight,
+  Globe,
+  LockKeyhole,
   LogOut,
   PlusCircle,
-  DoorOpen,
+  ShieldCheck,
+  Swords,
+  Timer,
+  UserRound,
+  UserRoundCheck,
+  UsersRound,
   LoaderCircle,
-  ShieldAlert,
-  Info,
 } from 'lucide-react';
 
 import Button from '../components/Button';
 import ConfirmModal from '../components/ConfirmModal';
 
-import { useAuth } from
-  '../features/auth/hooks/useAuth';
+import { useAuth } from '../features/auth/hooks/useAuth';
+import { authService } from '../features/auth/services/auth.service';
+import { getAuthErrorMessage } from '../features/auth/utils/auth.errors';
 
-import { authService } from
-  '../features/auth/services/auth.service';
-
-import { getAuthErrorMessage } from
-  '../features/auth/utils/auth.errors';
+import OnlineActionCard from '../features/multiplayer/components/OnlineActionCard';
 
 interface OnlineHomePageProps {
   onBack: () => void;
@@ -33,14 +31,36 @@ interface OnlineHomePageProps {
   onLogout: () => void;
   onUpgradeAccount: () => void;
   onPasswordRecovery: () => void;
+  onCreateRoom?: () => void;
+  onJoinRoom?: () => void;
 }
 
-function OnlineHomePage({
+const onlineFeatures = [
+  {
+    icon: UsersRound,
+    title: '2–16 Oyuncu',
+    description: 'Arkadaşlarınla birlikte oyna.',
+  },
+  {
+    icon: LockKeyhole,
+    title: 'Özel Odalar',
+    description: 'Sadece davet ettiğin kişiler katılsın.',
+  },
+  {
+    icon: Timer,
+    title: 'Canlı Oylama',
+    description: 'Aynı anda oy ver, birlikte karar ver.',
+  },
+];
+
+export default function OnlineHomePage({
   onBack,
   onLogin,
   onLogout,
   onUpgradeAccount,
   onPasswordRecovery,
+  onCreateRoom,
+  onJoinRoom,
 }: OnlineHomePageProps) {
   const {
     isLoading,
@@ -52,58 +72,40 @@ function OnlineHomePage({
     username,
   } = useAuth();
 
-  const [isLogoutModalOpen, setIsLogoutModalOpen] =
-    useState(false);
-
-  const [isLoggingOut, setIsLoggingOut] =
-    useState(false);
-
-  const [formError, setFormError] =
-    useState('');
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const loggingOutRef = useRef(false);
 
-  function handleOpenLogoutModal() {
-    if (loggingOutRef.current) return;
-
-    setFormError('');
-    setIsLogoutModalOpen(true);
-  }
-
-  function handleCloseLogoutModal() {
-    if (loggingOutRef.current) return;
-
-    setIsLogoutModalOpen(false);
-  }
+  const accountLabel = isUpgradingGuest
+    ? 'Hesap Dönüşümü Devam Ediyor'
+    : isGuest
+      ? 'Misafir Hesabı'
+      : isMember
+        ? 'Üye Hesabı'
+        : 'Kullanıcı Hesabı';
 
   async function handleLogout() {
     if (loggingOutRef.current) return;
 
     loggingOutRef.current = true;
-
     setIsLoggingOut(true);
+    setLogoutError(null);
     setIsLogoutModalOpen(false);
-    setFormError('');
 
     let succeeded = false;
 
     try {
-      const { error } =
-        await authService.logout();
+      const { error } = await authService.logout();
 
       if (error) {
-        setFormError(
-          getAuthErrorMessage(error)
-        );
-
-        return;
+        setLogoutError(getAuthErrorMessage(error));
+      } else {
+        succeeded = true;
       }
-
-      succeeded = true;
     } catch (error) {
-      setFormError(
-        getAuthErrorMessage(error)
-      );
+      setLogoutError(getAuthErrorMessage(error));
     } finally {
       loggingOutRef.current = false;
       setIsLoggingOut(false);
@@ -117,458 +119,428 @@ function OnlineHomePage({
   if (isLoading || isLoggingOut) {
     return (
       <main
-        role="status"
-        aria-busy="true"
-        className="mx-auto flex w-full
-        max-w-md flex-col items-center
-        justify-center px-4 py-16
-        text-center"
+        className="
+          flex min-h-dvh items-center justify-center
+          px-4 text-[#20202A]
+        "
       >
-        <LoaderCircle
-          className="mb-5 size-12
-          animate-spin text-primary
-          motion-reduce:animate-none"
-          aria-hidden="true"
-        />
+        <div
+          role="status"
+          className="flex flex-col items-center gap-4"
+        >
+          <LoaderCircle
+            size={40}
+            className="
+              animate-spin text-[#7C3AED]
+              motion-reduce:animate-none
+            "
+            aria-hidden="true"
+          />
 
-        <h1 className="text-xl font-bold">
-          {isLoggingOut
-            ? 'Oturumun Kapatılıyor...'
-            : 'Oturumun Kontrol Ediliyor...'}
-        </h1>
-
-        <p className="mt-2 text-sm text-muted">
-          Lütfen biraz bekle.
-        </p>
+          <p className="font-bold">
+            {isLoggingOut
+              ? 'Çıkış yapılıyor...'
+              : 'Arena hazırlanıyor...'}
+          </p>
+        </div>
       </main>
     );
   }
 
   if (isPasswordRecovery) {
     return (
-      <main
-        className="mx-auto w-full
-        max-w-md px-4 py-10"
-      >
-        <div
-          className="rounded-2xl border-2
-          border-ink bg-surface p-6
-          text-center"
+      <main className="mx-auto max-w-md px-4 py-12">
+        <section
+          className="
+            space-y-5 rounded-2xl border-2
+            border-[#20202A] bg-white p-6 text-center
+            shadow-[4px_4px_0px_#20202A]
+          "
         >
-          <ShieldAlert
-            className="mx-auto mb-4
-            size-12 text-primary"
+          <ShieldCheck
+            size={48}
+            className="mx-auto text-[#7C3AED]"
             aria-hidden="true"
           />
 
-          <h1 className="text-xl font-bold">
+          <h1 className="text-2xl font-extrabold">
             Şifre Kurtarma İşlemi
           </h1>
 
-          <p className="my-4 text-sm text-muted">
-            Arenaya devam etmeden önce
-            şifre kurtarma işlemini tamamla.
+          <p className="text-[#66616E]">
+            Devam etmek için şifre sıfırlama işlemini tamamla.
           </p>
 
-          <Button
-            variant="primary"
-            fullWidth
-            onClick={onPasswordRecovery}
-          >
-            Şifremi Oluştur
+          <Button fullWidth onClick={onPasswordRecovery}>
+            Şifre Sıfırlamaya Dön
           </Button>
-        </div>
+        </section>
       </main>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <main
-        className="mx-auto w-full
-        max-w-md px-4 py-10"
-      >
-        <div
-          className="rounded-2xl border-2
-          border-ink bg-surface p-6
-          text-center
-          shadow-[4px_4px_0_0_#20202a]"
+      <main className="mx-auto max-w-md px-4 py-12">
+        <section
+          className="
+            space-y-5 rounded-2xl border-2
+            border-[#20202A] bg-white p-6 text-center
+            shadow-[4px_4px_0px_#20202A]
+          "
         >
-          <ShieldAlert
-            className="mx-auto mb-4
-            size-12 text-primary"
+          <UsersRound
+            size={48}
+            className="mx-auto text-[#7C3AED]"
             aria-hidden="true"
           />
 
-          <h1 className="text-xl font-bold">
-            Oturum Açman Gerekiyor
+          <h1 className="text-2xl font-extrabold">
+            Arenaya Katıl!
           </h1>
 
-          <p className="my-4 text-sm text-muted">
-            Online arenaya katılmak için
-            giriş yapabilir veya misafir
-            olarak devam edebilirsin.
+          <p className="text-[#66616E]">
+            Online oynamak için giriş yap veya misafir olarak katıl.
           </p>
 
-          <div className="space-y-3">
-            <Button
-              variant="primary"
-              fullWidth
-              onClick={onLogin}
-            >
-              Giriş Yap
-            </Button>
+          <Button fullWidth onClick={onLogin}>
+            Giriş Yap
+          </Button>
 
-            <Button
-              variant="outline"
-              fullWidth
-              onClick={onBack}
-            >
-              Ana Sayfaya Dön
-            </Button>
-          </div>
-        </div>
+          <Button
+            variant="outline"
+            fullWidth
+            onClick={onBack}
+          >
+            Ana Menüye Dön
+          </Button>
+        </section>
       </main>
     );
   }
 
-  const accountLabel = isUpgradingGuest
-    ? 'Üyelik işlemi devam ediyor'
-    : isGuest
-      ? 'Misafir oyuncu'
-      : isMember
-        ? 'Kalıcı üye'
-        : 'Hesap durumu doğrulanamadı';
-
-  const canUpgrade =
-    isGuest || isUpgradingGuest;
-
-  const logoutDescription = isUpgradingGuest
-    ? 'Üyelik işlemin henüz tamamlanmadı. Çıkış yaparsan mevcut hesabına tekrar erişmekte zorlanabilirsin.'
-    : isGuest
-      ? 'Misafir hesabından çıkış yaptığında mevcut hesabına tekrar erişemeyebilirsin. Çıkış yapmadan önce hesabını kalıcı üyeliğe dönüştürebilirsin.'
-      : 'Mevcut oturumun kapatılacak. E-posta adresin ve şifrenle tekrar giriş yapabilirsin.';
-
   return (
-    <main
-      className="mx-auto w-full max-w-4xl
-      px-4 py-8 sm:px-6 sm:py-10"
-    >
-      {/* Back Navigation */}
-      <button
-        type="button"
-        onClick={onBack}
-        className="mb-6 flex min-h-11
-        items-center gap-2 text-sm
-        font-bold text-primary
-        hover:underline"
+    <div className="min-h-dvh bg-[#FFF9F0] text-[#20202A]">
+      <header
+        className="
+          mx-auto flex max-w-5xl items-center
+          justify-between gap-3 px-4 py-5 sm:px-6
+        "
       >
-        <ArrowLeft
-          size={20}
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Ana menüye dön"
+          className="
+            inline-flex min-h-11 items-center gap-2
+            rounded-xl border-2 border-[#20202A]
+            bg-white px-3 py-2 font-bold
+            shadow-[2px_2px_0px_#20202A]
+            transition-colors hover:bg-[#F0E7FF]
+            focus-visible:outline-2
+            focus-visible:outline-offset-4
+            focus-visible:outline-[#7C3AED]
+          "
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+
+          <span className="hidden sm:inline">
+            Ana Menü
+          </span>
+        </button>
+
+        <span className="text-lg font-extrabold sm:text-xl">
+          Karar Arenası
+        </span>
+
+        <Swords
+          size={28}
+          className="shrink-0 text-[#7C3AED]"
           aria-hidden="true"
         />
+      </header>
 
-        Ana Sayfaya Dön
-      </button>
-
-      {/* Hero Section */}
-      <section
-        aria-labelledby="online-hero-title"
-        className="mb-8 text-center"
+      <main
+        className="
+          mx-auto flex max-w-3xl flex-col gap-6
+          px-4 pb-12 pt-4 sm:gap-8 sm:px-6 sm:pt-8
+        "
       >
-        <div
-          className="mx-auto mb-5 flex
-          size-20 items-center justify-center
-          rounded-2xl border-2 border-ink
-          bg-soft-mint
-          shadow-[4px_4px_0_0_#20202a]"
-        >
-          <Users
-            className="size-10 text-primary"
-            aria-hidden="true"
-          />
-        </div>
-
-        <h1
-          id="online-hero-title"
-          className="text-3xl font-bold
-          sm:text-4xl"
-        >
-          Online Arena
-        </h1>
-
-        <p
-          className="mx-auto mt-3 max-w-lg
-          text-sm text-muted sm:text-base"
-        >
-          Arkadaşlarınla birlikte karar
-          vermeye hazır mısın?
-        </p>
-      </section>
-
-      {/* Account Card */}
-      <section
-        aria-labelledby="account-title"
-        className="mb-8 rounded-2xl
-        border-2 border-ink bg-surface p-5
-        shadow-[4px_4px_0_0_#20202a]
-        sm:p-6"
-      >
-        <div
-          className="flex flex-wrap
-          items-center justify-between gap-4"
-        >
+        {/* Hero */}
+        <section className="flex flex-col items-center gap-4 text-center">
           <div
-            className="flex min-w-0
-            flex-1 items-center gap-3"
+            className="
+              flex h-20 w-20 items-center justify-center
+              rounded-2xl border-2 border-[#20202A]
+              bg-[#F0E7FF]
+              shadow-[4px_4px_0px_#20202A]
+            "
           >
+            <Globe
+              size={42}
+              strokeWidth={2.2}
+              className="text-[#7C3AED]"
+              aria-hidden="true"
+            />
+          </div>
+
+          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">
+            Online Arena
+          </h1>
+
+          <p
+            className="
+              max-w-md text-base leading-relaxed
+              text-[#66616E] sm:text-lg
+            "
+          >
+            Arkadaşlarınla yarış, seçenekleri kapıştır
+            ve birlikte karar ver!
+          </p>
+        </section>
+
+        {/* Kullanıcı kartı */}
+        <section
+          aria-label="Hesap bilgileri"
+          className="
+            rounded-2xl border-2 border-[#20202A]
+            bg-white p-4
+            shadow-[3px_3px_0px_#20202A]
+            sm:p-5
+          "
+        >
+          <div className="flex items-center gap-3 sm:gap-4">
             <div
-              className="flex size-14
-              shrink-0 items-center
-              justify-center rounded-xl
-              border-2 border-ink
-              bg-soft-purple"
+              className={`
+                flex h-12 w-12 shrink-0 items-center
+                justify-center rounded-xl
+                border-2 border-[#20202A]
+                sm:h-14 sm:w-14
+                ${isGuest ? 'bg-[#FFF1C9]' : 'bg-[#F0E7FF]'}
+              `}
             >
               {isMember ? (
                 <UserRoundCheck
-                  className="size-7 text-primary"
+                  size={28}
                   aria-hidden="true"
                 />
               ) : (
-                <UserRound
-                  className="size-7 text-primary"
-                  aria-hidden="true"
-                />
+                <UserRound size={28} aria-hidden="true" />
               )}
             </div>
 
-            <div className="min-w-0">
-              <h2
-                id="account-title"
-                className="break-words
-                text-lg font-bold"
-              >
-                Hoş geldin, {username ?? 'Oyuncu'}!
-              </h2>
-
-              <p className="mt-1 text-sm text-muted">
-                {accountLabel}
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-lg font-extrabold">
+                {username ?? 'Oyuncu'}
               </p>
+
+              <span
+                className={`
+                  mt-1 inline-block rounded-md px-2 py-1
+                  text-xs font-bold
+                  ${
+                    isMember
+                      ? 'bg-[#DDF8EA] text-[#166534]'
+                      : 'bg-[#FFF1C9] text-[#854D0E]'
+                  }
+                `}
+              >
+                {accountLabel}
+              </span>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLogoutError(null);
+                setIsLogoutModalOpen(true);
+              }}
+              aria-label="Çıkış yap"
+              className="
+                inline-flex min-h-11 shrink-0
+                items-center gap-2 rounded-xl
+                border-2 border-[#20202A]
+                bg-white px-3 py-2 font-bold
+                transition-colors hover:bg-[#FFE3EC]
+                focus-visible:outline-2
+                focus-visible:outline-offset-4
+                focus-visible:outline-[#7C3AED]
+              "
+            >
+              <LogOut size={20} aria-hidden="true" />
+
+              <span className="hidden sm:inline">
+                Çıkış Yap
+              </span>
+            </button>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleOpenLogoutModal}
-          >
-            <span
-              className="flex items-center gap-2"
-            >
-              <LogOut
-                size={16}
-                aria-hidden="true"
-              />
-
-              Çıkış Yap
-            </span>
-          </Button>
-        </div>
-
-        {canUpgrade && (
-          <div
-            className="mt-5 rounded-xl
-            border border-ink/15
-            bg-soft-yellow p-4"
-          >
-            <h3 className="font-bold">
-              {isUpgradingGuest
-                ? 'Üyeliğini Tamamla'
-                : 'Arenada Kalıcı Ol!'}
-            </h3>
-
+          {logoutError && (
             <p
-              className="mb-4 mt-2
-              text-sm text-muted"
+              role="alert"
+              className="
+                mt-4 rounded-lg border border-red-300
+                bg-red-50 p-3 text-sm font-medium text-red-700
+              "
             >
-              {isUpgradingGuest
-                ? 'Başlattığın hesap dönüşümüne devam et.'
-                : 'Misafir hesabını kalıcı üyeliğe dönüştür ve hesabına tekrar erişebil.'}
+              {logoutError}
             </p>
+          )}
 
-            <Button
-              variant="secondary"
-              fullWidth
-              onClick={onUpgradeAccount}
+          {(isGuest || isUpgradingGuest) && (
+            <div
+              className="
+                mt-4 flex flex-col gap-3 rounded-xl
+                border-2 border-[#20202A]
+                bg-[#FFF1C9] p-4
+              "
             >
-              <span
-                className="flex items-center
-                justify-center gap-2"
-              >
-                {isUpgradingGuest
-                  ? 'Üyeliğe Devam Et'
-                  : 'Hesabımı Yükselt'}
-
-                <ArrowRight
-                  size={18}
+              <div className="flex items-start gap-3">
+                <ShieldCheck
+                  size={24}
+                  className="shrink-0"
                   aria-hidden="true"
                 />
-              </span>
-            </Button>
-          </div>
-        )}
 
-        {formError && (
-          <div
-            role="alert"
-            className="mt-4 rounded-xl
-            border-2 border-red-500
-            bg-soft-pink p-3
-            text-sm font-semibold text-red-800"
-          >
-            {formError}
-          </div>
-        )}
-      </section>
+                <div>
+                  <p className="font-extrabold">
+                    {isUpgradingGuest
+                      ? 'Hesap Dönüşümünü Tamamla'
+                      : 'Arenada Kalıcı Ol!'}
+                  </p>
 
-      {/* Room Actions */}
-      <section aria-labelledby="room-actions-title">
-        <h2
-          id="room-actions-title"
-          className="mb-5 text-center
-          text-xl font-bold sm:text-2xl"
-        >
-          Arenaya Nasıl Katılmak İstersin?
-        </h2>
+                  <p className="mt-1 text-sm text-[#66616E]">
+                    {isUpgradingGuest
+                      ? 'Başlattığın üyelik işlemini tamamla.'
+                      : 'Misafir hesabını kalıcı bir üyeliğe dönüştür.'}
+                  </p>
+                </div>
+              </div>
 
-        <div
-          className="grid grid-cols-1
-          gap-6 sm:grid-cols-2"
-        >
-          {/* Create Room */}
-          <article
-            className="flex flex-col
-            rounded-2xl border-2 border-ink
-            bg-soft-purple p-5
-            shadow-[4px_4px_0_0_#20202a]
-            sm:p-6"
-          >
-            <div
-              className="mb-5 flex size-14
-              items-center justify-center
-              rounded-xl border-2 border-ink
-              bg-surface"
-            >
-              <PlusCircle
-                className="size-8 text-primary"
-                aria-hidden="true"
-              />
-            </div>
-
-            <h3 className="text-xl font-bold">
-              Oda Oluştur
-            </h3>
-
-            <p
-              className="mb-6 mt-3
-              text-sm leading-relaxed
-              text-muted"
-            >
-              Kendi ar enanı kur,
-              oyun kurallarını belirle
-              ve arkadaşlarını davet et.
-            </p>
-
-            <div className="mt-auto">
               <Button
-                variant="primary"
+                variant="outline"
                 fullWidth
-                disabled
+                onClick={onUpgradeAccount}
               >
-                Çok Yakında
+                <span className="flex items-center justify-center gap-2">
+                  {isUpgradingGuest
+                    ? 'İşleme Devam Et'
+                    : 'Hesabını Yükselt'}
+
+                  <ArrowUpRight size={18} aria-hidden="true" />
+                </span>
               </Button>
             </div>
-          </article>
+          )}
+        </section>
 
-          {/* Join Room */}
-          <article
-            className="flex flex-col
-            rounded-2xl border-2 border-ink
-            bg-soft-mint p-5
-            shadow-[4px_4px_0_0_#20202a]
-            sm:p-6"
+        {/* Online oyun işlemleri */}
+        <section aria-labelledby="online-actions-title">
+          <h2
+            id="online-actions-title"
+            className="mb-4 text-xl font-extrabold sm:text-2xl"
           >
-            <div
-              className="mb-5 flex size-14
-              items-center justify-center
-              rounded-xl border-2 border-ink
-              bg-surface"
-            >
-              <DoorOpen
-                className="size-8 text-primary"
-                aria-hidden="true"
-              />
-            </div>
+            Nasıl oynamak istersin?
+          </h2>
 
-            <h3 className="text-xl font-bold">
-              Odaya Katıl
-            </h3>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <OnlineActionCard
+              title="Oda Oluştur"
+              description="
+                Kendi arenanı kur, oyun kurallarını
+                belirle ve arkadaşlarını davet et.
+              "
+              icon={PlusCircle}
+              variant="yellow"
+              onClick={onCreateRoom}
+            />
 
-            <p
-              className="mb-6 mt-3
-              text-sm leading-relaxed
-              text-muted"
-            >
-              Arkadaşından aldığın davet
-              koduyla mevcut bir oyun
-              odasına katıl.
-            </p>
+            <OnlineActionCard
+              title="Odaya Katıl"
+              description="
+                Arkadaşından aldığın davet koduyla
+                arenaya katıl ve oylamaya başla.
+              "
+              icon={UsersRound}
+              variant="pink"
+              onClick={onJoinRoom}
+            />
+          </div>
+        </section>
 
-            <div className="mt-auto">
-              <Button
-                variant="secondary"
-                fullWidth
-                disabled
-              >
-                Çok Yakında
-              </Button>
-            </div>
-          </article>
-        </div>
-      </section>
+        {/* Online oyun özellikleri */}
+        <section
+          aria-labelledby="online-features-title"
+          className="
+            rounded-2xl border-2 border-[#20202A]
+            bg-[#DDF8EA] p-5
+            shadow-[3px_3px_0px_#20202A]
+            sm:p-6
+          "
+        >
+          <h2
+            id="online-features-title"
+            className="mb-5 text-lg font-extrabold"
+          >
+            Online Arena'da seni neler bekliyor?
+          </h2>
 
-      {/* Development Information */}
-      <div
-        className="mt-8 flex items-start
-        gap-3 rounded-xl border
-        border-ink/15 bg-surface p-4"
-      >
-        <Info
-          size={20}
-          className="shrink-0 text-primary"
-          aria-hidden="true"
-        />
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            {onlineFeatures.map((feature) => {
+              const Icon = feature.icon;
 
-        <p className="text-sm text-muted">
-          Online oda sistemi geliştirme
-          aşamasında. Şimdilik hesabını
-          oluşturabilir ve yönetebilirsin.
-        </p>
-      </div>
+              return (
+                <div
+                  key={feature.title}
+                  className="flex items-start gap-3 sm:flex-col"
+                >
+                  <div
+                    className="
+                      flex h-10 w-10 shrink-0 items-center
+                      justify-center rounded-lg
+                      border-2 border-[#20202A] bg-white
+                    "
+                  >
+                    <Icon size={21} aria-hidden="true" />
+                  </div>
 
-      {/* Logout Confirmation */}
-      {/* Logout Confirmation */}
-<ConfirmModal
-  isOpen={isLogoutModalOpen}
-  onCancel={handleCloseLogoutModal}
-  onConfirm={handleLogout}
-  title="Çıkış yapmak istiyor musun?"
-  description={logoutDescription}
-  confirmText="Çıkış Yap"
-  cancelText="Vazgeç"
-/>
-    </main>
+                  <div>
+                    <h3 className="font-extrabold">
+                      {feature.title}
+                    </h3>
+
+                    <p className="mt-1 text-sm leading-relaxed text-[#66616E]">
+                      {feature.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <footer className="py-2 text-center">
+          <p className="text-sm font-medium text-[#66616E]">
+            Kararsızlıkları turnuvaya dönüştür!
+          </p>
+        </footer>
+      </main>
+
+      <ConfirmModal
+        isOpen={isLogoutModalOpen}
+        title="Çıkış Yap"
+        description={
+          isUpgradingGuest
+            ? 'Hesap dönüşüm işlemin henüz tamamlanmadı. Çıkış yaparsan işleme devam etmekte sorun yaşayabilirsin. Çıkış yapmak istediğine emin misin?'
+            : isGuest
+              ? 'Çıkış yaptığında mevcut misafir hesabına tekrar erişemeyebilirsin. Çıkış yapmak istediğine emin misin?'
+              : 'Hesabından çıkış yapmak istediğine emin misin? E-posta ve şifrenle tekrar giriş yapabilirsin.'
+        }
+        confirmText="Çıkış Yap"
+        cancelText="Vazgeç"
+        onConfirm={handleLogout}
+        onCancel={() => setIsLogoutModalOpen(false)}
+      />
+    </div>
   );
 }
-
-export default OnlineHomePage;

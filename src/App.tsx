@@ -15,6 +15,9 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import UpgradeAccountPage from './pages/UpgradeAccountPage';
 import NotFoundPage from './pages/NotFoundPage';
 
+import CreateRoomPage from './pages/CreateRoomPage';
+import JoinRoomPage from './pages/JoinRoomPage';
+
 import AuthGuard from './routes/guards/AuthGuard';
 import GuestGuard from './routes/guards/GuestGuard';
 import RecoveryGuard from './routes/guards/RecoveryGuard';
@@ -23,6 +26,11 @@ import UpgradeGuard from './routes/guards/UpgradeGuard';
 import { useAuth } from './features/auth/hooks/useAuth';
 
 import { ROUTES } from './routes/route.constants';
+
+import {
+  getAuthReturnPath,
+  getRoomCodeFromSearch,
+} from './routes/route.utils';
 
 function App() {
   const navigate = useNavigate();
@@ -34,54 +42,72 @@ function App() {
     isPasswordRecovery,
   } = useAuth();
 
-  const goHome = () => {
+  function goHome() {
     navigate(ROUTES.HOME);
-  };
+  }
 
-  const goSolo = () => {
+  function goSolo() {
     navigate(ROUTES.SOLO);
-  };
+  }
 
-  const goOnline = () => {
+  function goOnline() {
     navigate(ROUTES.ONLINE);
-  };
+  }
 
-  const goAuth = () => {
+  function goAuth() {
     navigate(ROUTES.AUTH);
-  };
+  }
 
-  const goPasswordRecovery = () => {
+  function goPasswordRecovery() {
     navigate(ROUTES.RESET_PASSWORD);
-  };
+  }
 
-  const goUpgradeAccount = () => {
+  function goUpgradeAccount() {
     navigate(ROUTES.UPGRADE_ACCOUNT);
-  };
+  }
 
-  const handleAuthSuccess = () => {
-    navigate(ROUTES.ONLINE, {
+  function goCreateRoom() {
+    navigate(ROUTES.CREATE_ROOM);
+  }
+
+  function goJoinRoom() {
+    navigate(ROUTES.JOIN_ROOM);
+  }
+
+  function handleAuthSuccess() {
+    const returnPath = getAuthReturnPath(
+      location.search,
+    );
+
+    navigate(returnPath, {
       replace: true,
     });
-  };
+  }
 
-  const handleLogout = () => {
+  function handleLogout() {
     navigate(ROUTES.AUTH, {
       replace: true,
     });
-  };
+  }
 
-  const handlePasswordResetSuccess = () => {
+  function handlePasswordResetSuccess() {
     navigate(ROUTES.AUTH, {
       replace: true,
     });
-  };
+  }
 
-  const handleUpgradeSuccess = () => {
+  function handleUpgradeSuccess() {
     navigate(ROUTES.ONLINE, {
       replace: true,
     });
-  };
+  }
 
+  const initialRoomCode = getRoomCodeFromSearch(
+    location.search,
+  );
+
+  // Şifre kurtarma işlemi devam ederken
+  // diğer sayfalara geçişi engelle.
   if (
     !isLoading &&
     isAuthenticated &&
@@ -97,8 +123,9 @@ function App() {
   }
 
   return (
-    <div className="min-h-dvh w-full min-w-0 bg-background">
+    <div className="min-h-dvh bg-[#FFF9F0] text-[#20202A]">
       <Routes>
+        {/* Ana menü */}
         <Route
           path={ROUTES.HOME}
           element={
@@ -109,6 +136,7 @@ function App() {
           }
         />
 
+        {/* Tek kişilik oyun */}
         <Route
           path={ROUTES.SOLO}
           element={
@@ -118,6 +146,7 @@ function App() {
           }
         />
 
+        {/* Authentication */}
         <Route
           path={ROUTES.AUTH}
           element={
@@ -132,6 +161,7 @@ function App() {
           }
         />
 
+        {/* Online Arena */}
         <Route
           path={ROUTES.ONLINE}
           element={
@@ -142,11 +172,40 @@ function App() {
                 onLogout={handleLogout}
                 onUpgradeAccount={goUpgradeAccount}
                 onPasswordRecovery={goPasswordRecovery}
+                onCreateRoom={goCreateRoom}
+                onJoinRoom={goJoinRoom}
               />
             </AuthGuard>
           }
         />
 
+        {/* Oda oluşturma */}
+        <Route
+          path={ROUTES.CREATE_ROOM}
+          element={
+            <AuthGuard>
+              <CreateRoomPage
+                onBack={goOnline}
+              />
+            </AuthGuard>
+          }
+        />
+
+        {/* Odaya katılma */}
+        <Route
+          path={ROUTES.JOIN_ROOM}
+          element={
+            <AuthGuard>
+              <JoinRoomPage
+                key={initialRoomCode}
+                initialRoomCode={initialRoomCode}
+                onBack={goOnline}
+              />
+            </AuthGuard>
+          }
+        />
+
+        {/* Şifre sıfırlama */}
         <Route
           path={ROUTES.RESET_PASSWORD}
           element={
@@ -158,6 +217,7 @@ function App() {
           }
         />
 
+        {/* Misafir hesabını üyeliğe dönüştürme */}
         <Route
           path={ROUTES.UPGRADE_ACCOUNT}
           element={
@@ -170,6 +230,7 @@ function App() {
           }
         />
 
+        {/* 404 */}
         <Route
           path="*"
           element={<NotFoundPage />}
