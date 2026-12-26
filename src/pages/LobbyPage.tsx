@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Crown,
@@ -11,6 +13,13 @@ import {
 import Button from '../components/Button';
 
 import { useRoom } from '../features/multiplayer/hooks/useRoom';
+
+import { useAuth } from '../features/auth/hooks/useAuth';
+import { useLeaveRoom } from '../features/multiplayer/hooks/useLeaveRoom';
+import RoomInviteCard from '../features/multiplayer/components/RoomInviteCard';
+import RoomSettingsSummary from '../features/multiplayer/components/RoomSettingsSummary';
+import LeaveRoomConfirmModal from '../features/multiplayer/components/LeaveRoomConfirmModal';
+import { ROUTES } from '../routes/route.constants';
 
 // =====================================================
 // PAGE PROPS
@@ -36,6 +45,15 @@ export default function LobbyPage({
     refresh,
   } = useRoom();
 
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const room = roomDetails.room;
+  const player = roomDetails.players.find((item) => item.userId === user?.id);
+  const canLeave = player?.status === 'active' && (room.status === 'waiting' || room.status === 'completed') && !isRefreshing;
+  const { isLeaving, error: leaveError, leaveRoom, clearError } = useLeaveRoom(room.id, user?.id, canLeave, () => navigate(ROUTES.ONLINE, { replace: true }));
+  const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
+  const target = `${user?.id}:${room.id}:${room.hostId}:${room.status}`;
+
   // ===================================================
   // PAGE
   // ===================================================
@@ -52,6 +70,7 @@ export default function LobbyPage({
         <button
           type="button"
           onClick={onBack}
+          disabled={isLeaving}
           aria-label="Online Arena'ya dön"
           className="
             inline-flex min-h-11 items-center
@@ -88,7 +107,7 @@ export default function LobbyPage({
           mx-auto flex max-w-xl flex-col
           gap-6 px-4 pb-12 pt-6 sm:px-6
         "
-        aria-busy={isRefreshing}
+        aria-busy={isRefreshing || isLeaving}
       >
         {/* Room information */}
         <section
@@ -144,26 +163,7 @@ export default function LobbyPage({
             {roomDetails.room.maxPlayers} oyuncu
           </div>
 
-          <div
-            className="
-              rounded-xl border-2
-              border-[#20202A] bg-white p-4
-              text-center
-            "
-          >
-            <p className="mb-2 text-sm font-bold text-[#66616E]">
-              Davet Kodu
-            </p>
-
-            <p
-              className="
-                select-all font-mono text-3xl
-                font-extrabold tracking-widest
-              "
-            >
-              {roomDetails.room.inviteCode}
-            </p>
-          </div>
+          <RoomInviteCard key={room.inviteCode} code={room.inviteCode} disabled={room.status !== 'waiting' || isLeaving} />
         </section>
 
         {/* Realtime warning */}
@@ -178,6 +178,8 @@ export default function LobbyPage({
             {realtimeError.message}
           </p>
         )}
+
+        <RoomSettingsSummary room={room} />
 
         {/* Players */}
         <section
@@ -252,7 +254,7 @@ export default function LobbyPage({
         <Button
           variant="outline"
           fullWidth
-          disabled={isRefreshing}
+          disabled={isRefreshing || isLeaving}
           onClick={() => void refresh()}
         >
           <span className="flex items-center justify-center gap-2">
@@ -272,6 +274,12 @@ export default function LobbyPage({
           </span>
         </Button>
 
+        {leaveError && <p role="alert" className="rounded-xl bg-[#FFE3EC] p-4 text-sm">{leaveError.message}</p>}
+        <Button variant="danger" fullWidth disabled={!canLeave || isLeaving} onClick={() => { clearError(); setConfirmTarget(target); }}>
+          {isLeaving ? 'Ayrılınıyor...' : 'Odadan Ayrıl'}
+        </Button>
+        {room.status === 'playing' && <p className="text-sm text-[#66616E]">Turnuva sırasında ayrılma henüz desteklenmiyor.</p>}
+        <LeaveRoomConfirmModal isOpen={confirmTarget === target} room={room} isHost={room.hostId === user?.id} isLeaving={isLeaving} canLeaveRoom={canLeave} onCancel={() => setConfirmTarget(null)} onConfirm={() => { setConfirmTarget(null); void leaveRoom(); }} />
         <p className="text-center text-xs text-[#66616E]">
           Online Arena'ya dönmek odadan ayrılmanı sağlamaz.
         </p>

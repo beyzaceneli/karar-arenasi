@@ -1,4 +1,3 @@
-
 import type { ReactNode } from 'react';
 
 import {
@@ -46,7 +45,7 @@ export default function NoActiveRoomGuard({
     canCreateOrJoinRoom,
     error,
     refresh,
-  } = useActiveRoom();
+  } = useActiveRoom({ autoRefresh: false });
 
   // ===================================================
   // 1. ACTIVE ROOM EXISTS

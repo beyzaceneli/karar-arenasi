@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -106,7 +105,7 @@ function createFailure(
 // USE ACTIVE ROOM
 // =====================================================
 
-export function useActiveRoom(): UseActiveRoomResult {
+export function useActiveRoom({ autoRefresh = true }: { autoRefresh?: boolean } = {}): UseActiveRoomResult {
   const {
     user,
     isAuthenticated,
@@ -244,15 +243,15 @@ export function useActiveRoom(): UseActiveRoomResult {
     }, 0);
 
     function handleWindowFocus(): void {
-      void refresh();
+      if (autoRefresh) void refresh();
     }
 
     function handleOnline(): void {
-      void refresh();
+      if (autoRefresh) void refresh();
     }
 
     function handleVisibilityChange(): void {
-      if (document.visibilityState === 'visible') {
+      if (autoRefresh && document.visibilityState === 'visible') {
         void refresh();
       }
     }
@@ -296,7 +295,7 @@ export function useActiveRoom(): UseActiveRoomResult {
         scopeRef.current = null;
       }
     };
-  }, [userId, refresh]);
+  }, [userId, refresh, autoRefresh]);
 
   // ===================================================
   // CURRENT SESSION STATE
