@@ -7,21 +7,68 @@ import {
 
 import RoomSettingsForm from '../features/multiplayer/components/RoomSettingsForm';
 
+import { useCreateRoom } from '../features/multiplayer/hooks/useCreateRoom';
+
 import type {
   CreateRoomInput,
+  RoomMutationResult,
+  RoomServiceResult,
 } from '../features/multiplayer/types/multiplayer.types';
+
+// =====================================================
+// PAGE PROPS
+// =====================================================
 
 interface CreateRoomPageProps {
   onBack: () => void;
-  onCreateRoom?: (
-    settings: CreateRoomInput,
-  ) => void | Promise<void>;
+  onRoomCreated?: (room: RoomMutationResult) => void;
 }
+
+// =====================================================
+// CREATE ROOM PAGE
+// =====================================================
 
 export default function CreateRoomPage({
   onBack,
-  onCreateRoom,
+  onRoomCreated,
 }: CreateRoomPageProps) {
+  const {
+    createRoom,
+    isCreating,
+  } = useCreateRoom();
+
+  // ===================================================
+  // CREATE ROOM
+  // ===================================================
+
+  async function handleCreateRoom(
+    settings: CreateRoomInput,
+  ): Promise<RoomServiceResult<RoomMutationResult>> {
+    const result = await createRoom(settings);
+
+    if (result.success) {
+      onRoomCreated?.(result.data);
+    }
+
+    return result;
+  }
+
+  // ===================================================
+  // BACK NAVIGATION
+  // ===================================================
+
+  function handleBack(): void {
+    if (isCreating) {
+      return;
+    }
+
+    onBack();
+  }
+
+  // ===================================================
+  // PAGE
+  // ===================================================
+
   return (
     <div className="min-h-dvh bg-[#FFF9F0] text-[#20202A]">
       <header
@@ -33,7 +80,8 @@ export default function CreateRoomPage({
       >
         <button
           type="button"
-          onClick={onBack}
+          onClick={handleBack}
+          disabled={isCreating}
           aria-label="Online Arena'ya dön"
           className="
             inline-flex min-h-11 items-center
@@ -45,6 +93,8 @@ export default function CreateRoomPage({
             focus-visible:outline-2
             focus-visible:outline-offset-4
             focus-visible:outline-[#7C3AED]
+            disabled:cursor-not-allowed
+            disabled:opacity-50
           "
         >
           <ArrowLeft size={20} aria-hidden="true" />
@@ -114,11 +164,18 @@ export default function CreateRoomPage({
           </p>
         </section>
 
-        <RoomSettingsForm onSubmit={onCreateRoom} />
+        <RoomSettingsForm
+          onSubmit={
+            onRoomCreated
+              ? handleCreateRoom
+              : undefined
+          }
+        />
 
         <button
           type="button"
-          onClick={onBack}
+          onClick={handleBack}
+          disabled={isCreating}
           className="
             mx-auto rounded-lg px-4 py-2
             text-sm font-bold text-[#66616E]
@@ -127,6 +184,8 @@ export default function CreateRoomPage({
             focus-visible:outline-2
             focus-visible:outline-offset-2
             focus-visible:outline-[#7C3AED]
+            disabled:cursor-not-allowed
+            disabled:opacity-50
           "
         >
           Online Arena'ya Dön

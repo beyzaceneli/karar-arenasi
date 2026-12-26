@@ -192,18 +192,23 @@ export type RoomErrorCode =
   | 'ROOM_FULL'
   | 'ROOM_CLOSED'
   | 'ROOM_ALREADY_STARTED'
+  | 'ROOM_KICKED'
+  | 'RECONNECT_REQUIRED'
   | 'ALREADY_IN_ROOM'
   | 'INVALID_ROOM_CODE'
   | 'INVALID_ROOM_SETTINGS'
   | 'NOT_ROOM_MEMBER'
   | 'NOT_ROOM_HOST'
   | 'PLAYER_NOT_FOUND'
+  | 'CANNOT_KICK_SELF'
+  | 'INVALID_READY_STATUS'
+  | 'CAPACITY_BELOW_PLAYER_COUNT'
+  | 'TOURNAMENT_NOT_FOUND'
   | 'PERMISSION_DENIED'
   | 'RATE_LIMITED'
   | 'NETWORK_ERROR'
   | 'DATABASE_ERROR'
   | 'UNKNOWN_ERROR';
-
 export interface RoomServiceError {
   code: RoomErrorCode;
   message: string;

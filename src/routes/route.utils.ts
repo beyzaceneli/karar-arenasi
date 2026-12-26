@@ -12,6 +12,42 @@ const ALLOWED_RETURN_PATHS = new Set<string>([
   ROUTES.JOIN_ROOM,
 ]);
 
+const ROOM_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const ROOM_PATH_PATTERN =
+  /^\/online\/room\/([0-9a-f-]+)$/i;
+
+// =====================================================
+// ROOM ROUTE
+// =====================================================
+
+export function isValidRoomId(
+  roomId: unknown,
+): roomId is string {
+  return (
+    typeof roomId === 'string' &&
+    ROOM_ID_PATTERN.test(roomId)
+  );
+}
+
+export function getRoomPath(
+  roomId: string,
+): string {
+  if (!isValidRoomId(roomId)) {
+    return ROUTES.ONLINE;
+  }
+
+  return ROUTES.ROOM.replace(
+    ':roomId',
+    roomId.toLowerCase(),
+  );
+}
+
+// =====================================================
+// INVITE CODE
+// =====================================================
+
 export function getRoomCodeFromSearch(
   search: string,
 ): string {
@@ -27,6 +63,10 @@ export function getRoomCodeFromSearch(
 
   return normalizedCode;
 }
+
+// =====================================================
+// SAFE RETURN PATH
+// =====================================================
 
 export function getSafeReturnPath(
   returnPath: unknown,
@@ -46,6 +86,13 @@ export function getSafeReturnPath(
 
     if (parsedUrl.origin !== baseUrl) {
       return ROUTES.ONLINE;
+    }
+
+    const roomMatch =
+      ROOM_PATH_PATTERN.exec(parsedUrl.pathname);
+
+    if (roomMatch && isValidRoomId(roomMatch[1])) {
+      return getRoomPath(roomMatch[1]);
     }
 
     if (!ALLOWED_RETURN_PATHS.has(parsedUrl.pathname)) {
@@ -71,6 +118,10 @@ export function getSafeReturnPath(
     return ROUTES.ONLINE;
   }
 }
+
+// =====================================================
+// AUTH REDIRECT
+// =====================================================
 
 export function createAuthRedirectPath(
   returnPath: string,

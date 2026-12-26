@@ -6,6 +6,7 @@ export const ROUTES = {
   ONLINE: '/online',
   CREATE_ROOM: '/online/create',
   JOIN_ROOM: '/online/join',
+  ROOM: '/online/room/:roomId',
   RESET_PASSWORD: '/reset-password',
   UPGRADE_ACCOUNT: '/upgrade-account',
 } as const;

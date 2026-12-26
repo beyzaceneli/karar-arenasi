@@ -1,4 +1,3 @@
-
 import { useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -24,6 +23,9 @@ import { authService } from '../features/auth/services/auth.service';
 import { getAuthErrorMessage } from '../features/auth/utils/auth.errors';
 
 import OnlineActionCard from '../features/multiplayer/components/OnlineActionCard';
+import ActiveRoomCard from '../features/multiplayer/components/ActiveRoomCard';
+import LeaveRoomConfirmModal from '../features/multiplayer/components/LeaveRoomConfirmModal';
+import { useActiveRoom } from '../features/multiplayer/hooks/useActiveRoom';
 
 interface OnlineHomePageProps {
   onBack: () => void;
@@ -33,6 +35,7 @@ interface OnlineHomePageProps {
   onPasswordRecovery: () => void;
   onCreateRoom?: () => void;
   onJoinRoom?: () => void;
+  onReturnToRoom?: (roomId: string) => void;
 }
 
 const onlineFeatures = [
@@ -61,8 +64,10 @@ export default function OnlineHomePage({
   onPasswordRecovery,
   onCreateRoom,
   onJoinRoom,
+  onReturnToRoom,
 }: OnlineHomePageProps) {
   const {
+    user,
     isLoading,
     isAuthenticated,
     isGuest,
@@ -77,6 +82,53 @@ export default function OnlineHomePage({
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const loggingOutRef = useRef(false);
+  const leavingRef = useRef(false);
+  const [leaveTarget, setLeaveTarget] = useState<{
+    userId: string;
+    roomId: string;
+    roomSnapshot: object;
+  } | null>(null);
+
+  const {
+    activeRoom,
+    status: activeRoomStatus,
+    error: activeRoomError,
+    leaveError,
+    isLoading: isActiveRoomLoading,
+    isLeaving,
+    canCreateOrJoinRoom,
+    canLeaveRoom,
+    isHost,
+    refresh,
+    leaveRoom,
+    clearLeaveError,
+  } = useActiveRoom();
+
+  const isLeaveModalOpen = Boolean(
+    leaveTarget && user && activeRoom &&
+    leaveTarget.userId === user.id &&
+    leaveTarget.roomId === activeRoom.id &&
+    leaveTarget.roomSnapshot === activeRoom &&
+    canLeaveRoom && !isLoggingOut && !isLogoutModalOpen
+  );
+
+  function handleOpenLeaveModal() {
+    if (!user || !activeRoom || !canLeaveRoom ||
+        leavingRef.current || loggingOutRef.current) return;
+    clearLeaveError();
+    setLeaveTarget({ userId: user.id, roomId: activeRoom.id, roomSnapshot: activeRoom });
+  }
+
+  async function handleLeaveRoom() {
+    if (!isLeaveModalOpen || leavingRef.current || loggingOutRef.current) return;
+    leavingRef.current = true;
+    setLeaveTarget(null);
+    try {
+      await leaveRoom();
+    } finally {
+      leavingRef.current = false;
+    }
+  }
 
   const accountLabel = isUpgradingGuest
     ? 'Hesap Dönüşümü Devam Ediyor'
@@ -87,7 +139,7 @@ export default function OnlineHomePage({
         : 'Kullanıcı Hesabı';
 
   async function handleLogout() {
-    if (loggingOutRef.current) return;
+    if (loggingOutRef.current || leavingRef.current || isLeaving) return;
 
     loggingOutRef.current = true;
     setIsLoggingOut(true);
@@ -230,6 +282,7 @@ export default function OnlineHomePage({
         <button
           type="button"
           onClick={onBack}
+          disabled={isLeaving}
           aria-label="Ana menüye dön"
           className="
             inline-flex min-h-11 items-center gap-2
@@ -355,6 +408,7 @@ export default function OnlineHomePage({
                 setLogoutError(null);
                 setIsLogoutModalOpen(true);
               }}
+              disabled={isLeaving}
               aria-label="Çıkış yap"
               className="
                 inline-flex min-h-11 shrink-0
@@ -420,6 +474,7 @@ export default function OnlineHomePage({
               <Button
                 variant="outline"
                 fullWidth
+                disabled={isLeaving}
                 onClick={onUpgradeAccount}
               >
                 <span className="flex items-center justify-center gap-2">
@@ -433,6 +488,42 @@ export default function OnlineHomePage({
             </div>
           )}
         </section>
+
+        {/* Aktif oda yönetimi */}
+        {isActiveRoomLoading && (
+          <section role="status" className="flex items-center gap-3 rounded-xl border-2 border-[#20202A] bg-white p-4">
+            <LoaderCircle size={24} className="shrink-0 animate-spin text-[#7C3AED] motion-reduce:animate-none" aria-hidden="true" />
+            <p className="font-bold">Aktif oda bilgilerin kontrol ediliyor...</p>
+          </section>
+        )}
+
+        {activeRoomStatus === 'error' && (
+          <section className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4">
+            <p role="alert" className="text-sm font-medium text-red-700">
+              {activeRoomError?.message ?? 'Aktif oda bilgilerin alınamadı.'}
+            </p>
+            <Button variant="outline" fullWidth onClick={() => void refresh()} disabled={isLeaving}>
+              Tekrar Dene
+            </Button>
+          </section>
+        )}
+
+        {leaveError && (
+          <p role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-red-700">
+            {leaveError.message}
+          </p>
+        )}
+
+        {activeRoomStatus === 'active' && activeRoom && (
+          <ActiveRoomCard
+            room={activeRoom}
+            isHost={isHost}
+            isLeaving={isLeaving}
+            canLeaveRoom={canLeaveRoom}
+            onReturnToRoom={() => onReturnToRoom?.(activeRoom.id)}
+            onLeaveRoom={handleOpenLeaveModal}
+          />
+        )}
 
         {/* Online oyun işlemleri */}
         <section aria-labelledby="online-actions-title">
@@ -452,6 +543,7 @@ export default function OnlineHomePage({
               "
               icon={PlusCircle}
               variant="yellow"
+              disabled={!canCreateOrJoinRoom}
               onClick={onCreateRoom}
             />
 
@@ -463,6 +555,7 @@ export default function OnlineHomePage({
               "
               icon={UsersRound}
               variant="pink"
+              disabled={!canCreateOrJoinRoom}
               onClick={onJoinRoom}
             />
           </div>
@@ -525,6 +618,16 @@ export default function OnlineHomePage({
           </p>
         </footer>
       </main>
+
+      <LeaveRoomConfirmModal
+        isOpen={isLeaveModalOpen}
+        room={activeRoom}
+        isHost={isHost}
+        isLeaving={isLeaving}
+        canLeaveRoom={canLeaveRoom}
+        onConfirm={() => void handleLeaveRoom()}
+        onCancel={() => setLeaveTarget(null)}
+      />
 
       <ConfirmModal
         isOpen={isLogoutModalOpen}

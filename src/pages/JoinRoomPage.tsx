@@ -7,19 +7,71 @@ import {
 
 import JoinRoomForm from '../features/multiplayer/components/JoinRoomForm';
 
+import { useJoinRoom } from '../features/multiplayer/hooks/useJoinRoom';
+
+import type {
+  RoomMutationResult,
+  RoomServiceResult,
+} from '../features/multiplayer/types/multiplayer.types';
+
+// =====================================================
+// PAGE PROPS
+// =====================================================
+
 interface JoinRoomPageProps {
   onBack: () => void;
   initialRoomCode?: string;
-  onJoinRoom?: (
-    roomCode: string,
-  ) => void | Promise<void>;
+  onRoomJoined?: (room: RoomMutationResult) => void;
 }
+
+// =====================================================
+// JOIN ROOM PAGE
+// =====================================================
 
 export default function JoinRoomPage({
   onBack,
   initialRoomCode,
-  onJoinRoom,
+  onRoomJoined,
 }: JoinRoomPageProps) {
+  const {
+    joinRoom,
+    isJoining,
+  } = useJoinRoom();
+
+  // ===================================================
+  // JOIN ROOM
+  // ===================================================
+
+  async function handleJoinRoom(
+    roomCode: string,
+  ): Promise<RoomServiceResult<RoomMutationResult>> {
+    const result = await joinRoom({
+      inviteCode: roomCode,
+    });
+
+    if (result.success) {
+      onRoomJoined?.(result.data);
+    }
+
+    return result;
+  }
+
+  // ===================================================
+  // BACK NAVIGATION
+  // ===================================================
+
+  function handleBack(): void {
+    if (isJoining) {
+      return;
+    }
+
+    onBack();
+  }
+
+  // ===================================================
+  // PAGE
+  // ===================================================
+
   return (
     <div className="min-h-dvh bg-[#FFF9F0] text-[#20202A]">
       <header
@@ -31,7 +83,8 @@ export default function JoinRoomPage({
       >
         <button
           type="button"
-          onClick={onBack}
+          onClick={handleBack}
+          disabled={isJoining}
           aria-label="Online Arena'ya dön"
           className="
             inline-flex min-h-11 items-center
@@ -43,6 +96,8 @@ export default function JoinRoomPage({
             focus-visible:outline-2
             focus-visible:outline-offset-4
             focus-visible:outline-[#7C3AED]
+            disabled:cursor-not-allowed
+            disabled:opacity-50
           "
         >
           <ArrowLeft size={20} aria-hidden="true" />
@@ -115,12 +170,17 @@ export default function JoinRoomPage({
 
         <JoinRoomForm
           initialRoomCode={initialRoomCode}
-          onSubmit={onJoinRoom}
+          onSubmit={
+            onRoomJoined
+              ? handleJoinRoom
+              : undefined
+          }
         />
 
         <button
           type="button"
-          onClick={onBack}
+          onClick={handleBack}
+          disabled={isJoining}
           className="
             mx-auto rounded-lg px-4 py-2
             text-sm font-bold text-[#66616E]
@@ -129,6 +189,8 @@ export default function JoinRoomPage({
             focus-visible:outline-2
             focus-visible:outline-offset-2
             focus-visible:outline-[#7C3AED]
+            disabled:cursor-not-allowed
+            disabled:opacity-50
           "
         >
           Online Arena'ya Dön

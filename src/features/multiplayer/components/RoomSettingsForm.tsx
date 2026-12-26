@@ -1,4 +1,3 @@
-
 import { useId, useRef, useState } from 'react';
 
 import type { FormEvent } from 'react';
@@ -38,10 +37,15 @@ import type {
   CreateRoomInput,
   RoomSettings,
   RoomSettingsErrors,
+  RoomMutationResult,
+  RoomServiceResult,
 } from '../types/multiplayer.types';
 
 interface RoomSettingsFormProps {
-  onSubmit?: (settings: CreateRoomInput) => void | Promise<void>;
+  onSubmit?: (settings: CreateRoomInput) =>
+    | void
+    | RoomServiceResult<RoomMutationResult>
+    | Promise<void | RoomServiceResult<RoomMutationResult>>;
 }
 
 export default function RoomSettingsForm({
@@ -117,7 +121,11 @@ export default function RoomSettingsForm({
       const normalizedSettings =
         normalizeRoomSettings(settings);
 
-      await onSubmit(normalizedSettings);
+      const result = await onSubmit(normalizedSettings);
+
+      if (result && !result.success) {
+        setFormError(result.error.message);
+      }
     } catch {
       setFormError(
         'Oda oluşturulamadı. Lütfen tekrar dene.',
@@ -137,6 +145,7 @@ export default function RoomSettingsForm({
     <form
       onSubmit={handleSubmit}
       noValidate
+      aria-busy={isSubmitting}
       className="flex flex-col gap-6"
     >
       <fieldset
@@ -713,7 +722,7 @@ export default function RoomSettingsForm({
 
       {!onSubmit && (
         <p className="text-center text-sm text-[#66616E]">
-          Oda oluşturma özelliği çok yakında aktif olacak.
+          Oda oluşturma şu anda kullanılamıyor.
         </p>
       )}
     </form>

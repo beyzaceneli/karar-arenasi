@@ -17,19 +17,28 @@ import NotFoundPage from './pages/NotFoundPage';
 
 import CreateRoomPage from './pages/CreateRoomPage';
 import JoinRoomPage from './pages/JoinRoomPage';
+import LobbyPage from './pages/LobbyPage';
 
 import AuthGuard from './routes/guards/AuthGuard';
 import GuestGuard from './routes/guards/GuestGuard';
 import RecoveryGuard from './routes/guards/RecoveryGuard';
 import UpgradeGuard from './routes/guards/UpgradeGuard';
 
+import NoActiveRoomGuard from './routes/guards/NoActiveRoomGuard';
+import RoomGuard from './routes/guards/RoomGuard';
+
 import { useAuth } from './features/auth/hooks/useAuth';
+
+import type {
+  RoomMutationResult,
+} from './features/multiplayer/types/multiplayer.types';
 
 import { ROUTES } from './routes/route.constants';
 
 import {
   getAuthReturnPath,
   getRoomCodeFromSearch,
+  getRoomPath,
 } from './routes/route.utils';
 
 function App() {
@@ -41,6 +50,10 @@ function App() {
     isAuthenticated,
     isPasswordRecovery,
   } = useAuth();
+
+  // ===================================================
+  // NAVIGATION
+  // ===================================================
 
   function goHome() {
     navigate(ROUTES.HOME);
@@ -74,6 +87,10 @@ function App() {
     navigate(ROUTES.JOIN_ROOM);
   }
 
+  // ===================================================
+  // AUTH CALLBACKS
+  // ===================================================
+
   function handleAuthSuccess() {
     const returnPath = getAuthReturnPath(
       location.search,
@@ -102,12 +119,35 @@ function App() {
     });
   }
 
+  // ===================================================
+  // ROOM CALLBACKS
+  // ===================================================
+
+  function handleRoomEntered(
+    room: RoomMutationResult,
+  ) {
+    navigate(
+      getRoomPath(room.roomId),
+      {
+        replace: true,
+      },
+    );
+  }
+
+  function handleReturnToRoom(
+    roomId: string,
+  ) {
+    navigate(getRoomPath(roomId));
+  }
+
   const initialRoomCode = getRoomCodeFromSearch(
     location.search,
   );
 
-  // Şifre kurtarma işlemi devam ederken
-  // diğer sayfalara geçişi engelle.
+  // ===================================================
+  // PASSWORD RECOVERY PROTECTION
+  // ===================================================
+
   if (
     !isLoading &&
     isAuthenticated &&
@@ -121,6 +161,10 @@ function App() {
       />
     );
   }
+
+  // ===================================================
+  // APPLICATION ROUTES
+  // ===================================================
 
   return (
     <div className="min-h-dvh bg-[#FFF9F0] text-[#20202A]">
@@ -174,6 +218,7 @@ function App() {
                 onPasswordRecovery={goPasswordRecovery}
                 onCreateRoom={goCreateRoom}
                 onJoinRoom={goJoinRoom}
+                onReturnToRoom={handleReturnToRoom}
               />
             </AuthGuard>
           }
@@ -184,9 +229,12 @@ function App() {
           path={ROUTES.CREATE_ROOM}
           element={
             <AuthGuard>
-              <CreateRoomPage
-                onBack={goOnline}
-              />
+              <NoActiveRoomGuard>
+                <CreateRoomPage
+                  onBack={goOnline}
+                  onRoomCreated={handleRoomEntered}
+                />
+              </NoActiveRoomGuard>
             </AuthGuard>
           }
         />
@@ -196,11 +244,28 @@ function App() {
           path={ROUTES.JOIN_ROOM}
           element={
             <AuthGuard>
-              <JoinRoomPage
-                key={initialRoomCode}
-                initialRoomCode={initialRoomCode}
-                onBack={goOnline}
-              />
+              <NoActiveRoomGuard>
+                <JoinRoomPage
+                  key={initialRoomCode}
+                  initialRoomCode={initialRoomCode}
+                  onBack={goOnline}
+                  onRoomJoined={handleRoomEntered}
+                />
+              </NoActiveRoomGuard>
+            </AuthGuard>
+          }
+        />
+
+        {/* Oda / Geçici Lobby */}
+        <Route
+          path={ROUTES.ROOM}
+          element={
+            <AuthGuard>
+              <RoomGuard key={location.pathname}>
+                <LobbyPage
+                  onBack={goOnline}
+                />
+              </RoomGuard>
             </AuthGuard>
           }
         />

@@ -2,6 +2,10 @@
 import { supabase } from '../../../lib/supabase';
 
 import type {
+  CreateRoomInput,
+  RoomSettings,
+  JoinRoomInput,
+  RoomMutationResult,
   PlayerProfile,
   Room,
   RoomPlayer,
@@ -31,6 +35,13 @@ import {
   mapTournamentMember,
   mapTournamentOption,
 } from '../utils/room.mapper';
+
+import {
+  validateRoomSettings,
+  normalizeRoomSettings,
+  normalizeRoomCode,
+  validateRoomCode,
+} from '../utils/room.validation';
 
 
 // =====================================================
@@ -179,6 +190,51 @@ function handleServiceError<T>(
       'UNAUTHENTICATED',
       'Oturumun geçersiz veya sona ermiş. Tekrar giriş yapmalısın.'
     );
+  }
+
+  if (code === 'P0001') {
+    switch (message) {
+      case 'unauthenticated':
+        return failure('UNAUTHENTICATED', 'Bu işlem için giriş yapmalısın.');
+      case 'already_in_room':
+        return failure('ALREADY_IN_ROOM', 'Zaten aktif bir odadasın.');
+      case 'invalid_room_settings':
+        return failure('INVALID_ROOM_SETTINGS', 'Oda ayarlarını kontrol et.');
+      case 'invalid_room_code':
+        return failure('INVALID_ROOM_CODE', 'Geçerli bir davet kodu gir.');
+      case 'room_not_found':
+        return failure('ROOM_NOT_FOUND', 'Bu davet koduyla oda bulunamadı.');
+      case 'room_full':
+        return failure('ROOM_FULL', 'Oda dolu.');
+      case 'room_closed':
+        return failure('ROOM_CLOSED', 'Bu oda kapatılmış.');
+      case 'room_already_started':
+        return failure('ROOM_ALREADY_STARTED', 'Turnuva başlamış.');
+      case 'room_kicked':
+        return failure('ROOM_KICKED', 'Bu odadan çıkarıldığın için tekrar katılamazsın.');
+      case 'reconnect_required':
+        return failure('RECONNECT_REQUIRED', 'Mevcut odana yeniden bağlanmalısın.');
+      case 'not_room_member':
+        return failure('NOT_ROOM_MEMBER', 'Bu odanın aktif üyesi değilsin.');
+      case 'not_room_host':
+        return failure('NOT_ROOM_HOST', 'Bu işlemi yalnızca oda sahibi yapabilir.');
+      case 'player_not_found':
+        return failure('PLAYER_NOT_FOUND', 'Oyuncu bulunamadı.');
+      case 'cannot_kick_self':
+        return failure('CANNOT_KICK_SELF', 'Kendini odadan çıkaramazsın. Odadan ayrılabilirsin.');
+      case 'invalid_ready_status':
+        return failure('INVALID_READY_STATUS', 'Hazır olma durumu geçersiz.');
+      case 'capacity_below_player_count':
+        return failure('CAPACITY_BELOW_PLAYER_COUNT', 'Kapasite mevcut oyuncu sayısından az olamaz.');
+      case 'tournament_not_found':
+        return failure('TOURNAMENT_NOT_FOUND', 'Bekleyen turnuva bulunamadı.');
+      case 'invalid_member_status':
+        return failure('DATABASE_ERROR', 'Oda üyeliği güncellenemedi.');
+      case 'profile_not_found':
+        return failure('DATABASE_ERROR', 'Kullanıcı profilin bulunamadı.');
+      case 'invite_code_generation_failed':
+        return failure('DATABASE_ERROR', 'Davet kodu oluşturulamadı. Lütfen tekrar dene.');
+    }
   }
 
   if (code === '42501') {
@@ -626,10 +682,236 @@ async function getRoomDetails(
 
 
 // =====================================================
+// CREATE ROOM
+// =====================================================
+
+async function createRoom(
+  input: CreateRoomInput
+): Promise<RoomServiceResult<RoomMutationResult>> {
+  try {
+    const errors = validateRoomSettings(input);
+
+    if (Object.keys(errors).length > 0 || input.visibility !== 'private') {
+      return failure(
+        'INVALID_ROOM_SETTINGS',
+        'Oda ayarlarını kontrol et.'
+      );
+    }
+
+    const settings = normalizeRoomSettings(input);
+
+    const { data, error } = await supabase.rpc('create_room', {
+      p_name: settings.name,
+      p_max_players: settings.maxPlayers,
+      p_voting_duration: settings.votingDuration,
+      p_option_permission: settings.optionPermission,
+    });
+
+    if (error) {
+      return handleServiceError(error);
+    }
+
+    if (!Array.isArray(data) || data.length !== 1) {
+      return failure('DATABASE_ERROR', 'Oda oluşturma sonucu doğrulanamadı. Aktif odanı kontrol et.');
+    }
+
+    const row: unknown = data[0];
+
+    if (typeof row !== 'object' || row === null) {
+      return failure('DATABASE_ERROR', 'Oda oluşturma sonucu doğrulanamadı. Aktif odanı kontrol et.');
+    }
+
+    const result = row as Record<string, unknown>;
+
+    if (
+      typeof result.room_id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.room_id) ||
+      typeof result.invite_code !== 'string' ||
+      !/^[A-Z0-9]{6}$/.test(result.invite_code)
+    ) {
+      return failure('DATABASE_ERROR', 'Oda oluşturma sonucu doğrulanamadı. Aktif odanı kontrol et.');
+    }
+
+    return success({
+      roomId: result.room_id,
+      inviteCode: result.invite_code,
+    });
+  } catch (error) {
+    return handleServiceError(error);
+  }
+}
+
+
+// =====================================================
+// JOIN ROOM
+// =====================================================
+
+async function joinRoom(
+  input: JoinRoomInput
+): Promise<RoomServiceResult<RoomMutationResult>> {
+  try {
+    const inviteCode = normalizeRoomCode(input.inviteCode);
+    const validationError = validateRoomCode(inviteCode);
+
+    if (validationError) {
+      return failure('INVALID_ROOM_CODE', validationError);
+    }
+
+    const { data, error } = await supabase.rpc('join_room', {
+      p_invite_code: inviteCode,
+    });
+
+    if (error) {
+      return handleServiceError(error);
+    }
+
+    const invalidResultMessage =
+      'Odaya katılma sonucu doğrulanamadı. Aktif odanı kontrol et.';
+
+    if (!Array.isArray(data) || data.length !== 1) {
+      return failure('DATABASE_ERROR', invalidResultMessage);
+    }
+
+    const row: unknown = data[0];
+
+    if (typeof row !== 'object' || row === null) {
+      return failure('DATABASE_ERROR', invalidResultMessage);
+    }
+
+    const result = row as Record<string, unknown>;
+
+    if (
+      typeof result.room_id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.room_id) ||
+      result.invite_code !== inviteCode
+    ) {
+      return failure('DATABASE_ERROR', invalidResultMessage);
+    }
+
+    return success({
+      roomId: result.room_id,
+      inviteCode,
+    });
+  } catch (error) {
+    return handleServiceError(error);
+  }
+}
+
+
+// =====================================================
+// ROOM MEMBERSHIP AND SETTINGS MUTATIONS
+// =====================================================
+
+function isValidUuid(value: unknown): value is string {
+  return typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+async function leaveRoom(roomId: string): Promise<RoomServiceResult<null>> {
+  try {
+    if (!isValidUuid(roomId)) {
+      return failure('ROOM_NOT_FOUND', 'Geçersiz oda kimliği.');
+    }
+
+    const { error } = await supabase.rpc('leave_room', {
+      p_room_id: roomId,
+    });
+
+    if (error) return handleServiceError(error);
+    return success(null);
+  } catch (error) {
+    return handleServiceError(error);
+  }
+}
+
+async function kickMember(
+  roomId: string,
+  userId: string
+): Promise<RoomServiceResult<null>> {
+  try {
+    if (!isValidUuid(roomId)) {
+      return failure('ROOM_NOT_FOUND', 'Geçersiz oda kimliği.');
+    }
+    if (!isValidUuid(userId)) {
+      return failure('PLAYER_NOT_FOUND', 'Geçersiz oyuncu kimliği.');
+    }
+
+    const { error } = await supabase.rpc('kick_member', {
+      p_room_id: roomId,
+      p_user_id: userId,
+    });
+
+    if (error) return handleServiceError(error);
+    return success(null);
+  } catch (error) {
+    return handleServiceError(error);
+  }
+}
+
+async function setPlayerReady(
+  roomId: string,
+  isReady: boolean
+): Promise<RoomServiceResult<null>> {
+  try {
+    if (!isValidUuid(roomId)) {
+      return failure('ROOM_NOT_FOUND', 'Geçersiz oda kimliği.');
+    }
+    if (typeof isReady !== 'boolean') {
+      return failure('INVALID_READY_STATUS', 'Hazır olma durumu geçersiz.');
+    }
+
+    const { error } = await supabase.rpc('set_player_ready', {
+      p_room_id: roomId,
+      p_is_ready: isReady,
+    });
+
+    if (error) return handleServiceError(error);
+    return success(null);
+  } catch (error) {
+    return handleServiceError(error);
+  }
+}
+
+async function updateRoomSettings(
+  roomId: string,
+  input: RoomSettings
+): Promise<RoomServiceResult<null>> {
+  try {
+    if (!isValidUuid(roomId)) {
+      return failure('ROOM_NOT_FOUND', 'Geçersiz oda kimliği.');
+    }
+    if (Object.keys(validateRoomSettings(input)).length > 0) {
+      return failure('INVALID_ROOM_SETTINGS', 'Oda ayarlarını kontrol et.');
+    }
+
+    const settings = normalizeRoomSettings(input);
+    const { error } = await supabase.rpc('update_room_settings', {
+      p_room_id: roomId,
+      p_name: settings.name,
+      p_max_players: settings.maxPlayers,
+      p_voting_duration: settings.votingDuration,
+      p_option_permission: settings.optionPermission,
+    });
+
+    if (error) return handleServiceError(error);
+    return success(null);
+  } catch (error) {
+    return handleServiceError(error);
+  }
+}
+
+
+// =====================================================
 // ROOM SERVICE
 // =====================================================
 
 export const roomService = {
+  createRoom,
+  joinRoom,
+  leaveRoom,
+  kickMember,
+  setPlayerReady,
+  updateRoomSettings,
   getCurrentProfile,
   getRoomById,
   getMyActiveRoom,
