@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import Button from '../components/Button';
+import OnlineGame from '../features/multiplayer/components/OnlineGame';
 import LobbyControls from '../features/multiplayer/components/LobbyControls';
 
 import { useRoom } from '../features/multiplayer/hooks/useRoom';
@@ -182,7 +183,7 @@ export default function LobbyPage({
 
         <RoomSettingsSummary room={room} />
 
-        {user && <LobbyControls key={`${room.id}:${user.id}`} userId={user.id} disabled={isLeaving} onBusyChange={setLobbyBusy} />}
+        {user && (room.status === 'waiting' ? <LobbyControls key={`${room.id}:${user.id}`} userId={user.id} disabled={isLeaving} onBusyChange={setLobbyBusy} /> : <OnlineGame key={`${room.id}:${user.id}`} userId={user.id} />)}
 
         <Button
           variant="outline"

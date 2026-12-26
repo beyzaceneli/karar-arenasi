@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { supabase } from '../../../lib/supabase';
 import Button from '../../../components/Button';
 import ConfirmModal from '../../../components/ConfirmModal';
 import { useRoom } from '../hooks/useRoom';
@@ -26,8 +27,8 @@ export default function LobbyControls({ userId, disabled, onBusyChange }: Props)
   useEffect(() => {
     const current = { pending: false };
     scope.current = current;
-    return () => { scope.current = null; };
-  }, [room.id, userId]);
+    return () => { scope.current = null; onBusyChange(false); };
+  }, [room.id, userId, onBusyChange]);
   const blocked = disabled || busy || isRefreshing || !active;
   const readyCount = players.filter(p => p.status === 'active' && p.isReady).length;
   const canStart = active && host && players.length >= 2 && players.length <= 16 && readyCount === players.length && options.length >= 2 && options.length <= 16;
@@ -83,7 +84,7 @@ export default function LobbyControls({ userId, disabled, onBusyChange }: Props)
     <section className={panel}>
       <h2 className="font-extrabold">Turnuva hazırlığı</h2>
       <p className="mt-2 text-sm">{canStart ? 'Başlangıç koşulları sağlandı.' : 'En az iki oyuncu, iki seçenek ve tüm oyuncuların hazır olması gerekiyor.'}</p>
-      {host && <div className="mt-3"><Button fullWidth disabled>Turnuvayı Başlat (46. aşamada)</Button></div>}
+      {host && <div className="mt-3"><Button fullWidth disabled={blocked || !canStart} onClick={() => void run(async () => { const { error } = await supabase.rpc('start_tournament', { p_room_id: room.id }); return error ? { success: false, data: null, error: { code: 'DATABASE_ERROR', message: 'Turnuva başlatılamadı. Hazırlık koşullarını kontrol et.' } } : { success: true, data: null, error: null }; })}>Turnuvayı Başlat</Button></div>}
     </section>
     <ConfirmModal isOpen={Boolean(kickTarget && host && !blocked)} title="Oyuncuyu çıkar" description={`${kickTarget?.username ?? 'Oyuncu'} bu odaya tekrar katılamayacak.`} confirmText="Çıkar" onCancel={() => setKickId(null)} onConfirm={() => { if (!kickTarget || !host || blocked) return; setKickId(null); void run(() => roomService.kickMember(room.id,kickTarget.userId)); }}/>
   </>;
