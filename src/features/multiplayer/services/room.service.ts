@@ -194,6 +194,12 @@ function handleServiceError<T>(
 
   if (code === 'P0001') {
     switch (message) {
+      case 'invalid_option':
+        return failure('INVALID_OPTION', 'Seçenek 1–50 karakter olmalı.');
+      case 'option_limit':
+        return failure('OPTION_LIMIT', 'En fazla 16 seçenek eklenebilir.');
+      case 'option_not_found':
+        return failure('OPTION_NOT_FOUND', 'Seçenek bulunamadı veya silme yetkin yok.');
       case 'unauthenticated':
         return failure('UNAUTHENTICATED', 'Bu işlem için giriş yapmalısın.');
       case 'already_in_room':
@@ -905,7 +911,27 @@ async function updateRoomSettings(
 // ROOM SERVICE
 // =====================================================
 
+async function addTournamentOption(roomId: string, label: string): Promise<RoomServiceResult<null>> {
+  try {
+    if (!isValidUuid(roomId)) return failure('ROOM_NOT_FOUND', 'Geçersiz oda.');
+    const value = label.trim();
+    if (!value || Array.from(value).length > 50) return failure('INVALID_OPTION', 'Seçenek 1–50 karakter olmalı.');
+    const { error } = await supabase.rpc('add_tournament_option', { p_room_id: roomId, p_label: value });
+    return error ? handleServiceError(error) : success(null);
+  } catch (error) { return handleServiceError(error); }
+}
+
+async function removeTournamentOption(roomId: string, optionId: string): Promise<RoomServiceResult<null>> {
+  try {
+    if (!isValidUuid(roomId) || !isValidUuid(optionId)) return failure('OPTION_NOT_FOUND', 'Geçersiz seçenek.');
+    const { error } = await supabase.rpc('remove_tournament_option', { p_room_id: roomId, p_option_id: optionId });
+    return error ? handleServiceError(error) : success(null);
+  } catch (error) { return handleServiceError(error); }
+}
+
 export const roomService = {
+  addTournamentOption,
+  removeTournamentOption,
   createRoom,
   joinRoom,
   leaveRoom,

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
-  Crown,
   RefreshCw,
   Swords,
   UsersRound,
@@ -11,6 +10,7 @@ import {
 } from 'lucide-react';
 
 import Button from '../components/Button';
+import LobbyControls from '../features/multiplayer/components/LobbyControls';
 
 import { useRoom } from '../features/multiplayer/hooks/useRoom';
 
@@ -49,7 +49,8 @@ export default function LobbyPage({
   const navigate = useNavigate();
   const room = roomDetails.room;
   const player = roomDetails.players.find((item) => item.userId === user?.id);
-  const canLeave = player?.status === 'active' && (room.status === 'waiting' || room.status === 'completed') && !isRefreshing;
+  const [lobbyBusy, setLobbyBusy] = useState(false);
+  const canLeave = player?.status === 'active' && (room.status === 'waiting' || room.status === 'completed') && !isRefreshing && !lobbyBusy;
   const { isLeaving, error: leaveError, leaveRoom, clearError } = useLeaveRoom(room.id, user?.id, canLeave, () => navigate(ROUTES.ONLINE, { replace: true }));
   const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
   const target = `${user?.id}:${room.id}:${room.hostId}:${room.status}`;
@@ -70,7 +71,7 @@ export default function LobbyPage({
         <button
           type="button"
           onClick={onBack}
-          disabled={isLeaving}
+          disabled={isLeaving || lobbyBusy}
           aria-label="Online Arena'ya dön"
           className="
             inline-flex min-h-11 items-center
@@ -107,7 +108,7 @@ export default function LobbyPage({
           mx-auto flex max-w-xl flex-col
           gap-6 px-4 pb-12 pt-6 sm:px-6
         "
-        aria-busy={isRefreshing || isLeaving}
+        aria-busy={isRefreshing || isLeaving || lobbyBusy}
       >
         {/* Room information */}
         <section
@@ -181,80 +182,12 @@ export default function LobbyPage({
 
         <RoomSettingsSummary room={room} />
 
-        {/* Players */}
-        <section
-          className="
-            rounded-2xl border-2 border-[#20202A]
-            bg-white p-5
-            shadow-[3px_3px_0px_#20202A]
-          "
-        >
-          <h2 className="mb-4 text-xl font-extrabold">
-            Oyuncular
-          </h2>
-
-          <ul className="flex flex-col gap-3">
-            {roomDetails.players.map((player) => (
-              <li
-                key={player.id}
-                className="
-                  flex items-center gap-3
-                  rounded-xl border border-[#20202A]
-                  bg-[#FFF9F0] p-3
-                "
-              >
-                <UsersRound
-                  size={20}
-                  className="shrink-0"
-                  aria-hidden="true"
-                />
-
-                <span className="min-w-0 flex-1 break-words font-bold">
-                  {player.username ?? 'Oyuncu'}
-                </span>
-
-                {player.isHost && (
-                  <span
-                    className="
-                      flex shrink-0 items-center gap-1
-                      rounded-md bg-[#FFD166]
-                      px-2 py-1 text-xs font-bold
-                    "
-                  >
-                    <Crown
-                      size={14}
-                      aria-hidden="true"
-                    />
-                    Oda Sahibi
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* Temporary lobby notice */}
-        <section
-          className="
-            rounded-xl border-2 border-[#20202A]
-            bg-[#F0E7FF] p-4 text-center
-          "
-        >
-          <p className="font-extrabold">
-            Oda bağlantısı hazır!
-          </p>
-
-          <p className="mt-2 text-sm text-[#66616E]">
-            Hazır olma, seçenek ekleme ve turnuva
-            başlatma özellikleri sonraki aşamada
-            eklenecek.
-          </p>
-        </section>
+        {user && <LobbyControls key={`${room.id}:${user.id}`} userId={user.id} disabled={isLeaving} onBusyChange={setLobbyBusy} />}
 
         <Button
           variant="outline"
           fullWidth
-          disabled={isRefreshing || isLeaving}
+          disabled={isRefreshing || isLeaving || lobbyBusy}
           onClick={() => void refresh()}
         >
           <span className="flex items-center justify-center gap-2">
