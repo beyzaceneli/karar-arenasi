@@ -1,3 +1,4 @@
+import { useRoomHeartbeat } from '../../features/multiplayer/hooks/useRoomHeartbeat';
 
 import type { ReactNode } from 'react';
 
@@ -56,6 +57,8 @@ export default function RoomGuard({
   const validRoomId = isValidRoomId(roomId)
     ? roomId.toLowerCase()
     : null;
+
+  useRoomHeartbeat(validRoomId);
 
   const roomState = useRoomRealtime({
     roomId: validRoomId,

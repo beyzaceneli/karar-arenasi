@@ -16,7 +16,7 @@ export default function OnlineGame({ userId }: { userId: string }) {
   const lock = useRef(false);
   const tournamentId = tournament?.id;
   useEffect(() => {
-    if (!tournamentId || room.status !== 'playing') return;
+    if (!tournamentId || room.status !== 'playing' || tournament?.status !== 'playing') return;
     let disposed = false;
     let reading = false;
     let queued = false;
@@ -47,7 +47,7 @@ export default function OnlineGame({ userId }: { userId: string }) {
     const interval = window.setInterval(() => { void read(); }, 10000);
     const clock = window.setInterval(() => setNow(Date.now()), 250);
     return () => { disposed = true; window.clearInterval(interval); window.clearInterval(clock); void supabase.removeChannel(channel); };
-  }, [room.id, room.status, tournamentId, userId]);
+  }, [room.id, room.status, tournamentId, tournament?.status, userId]);
   async function mutate(name: string, args: Record<string, string | boolean>) {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
@@ -57,6 +57,13 @@ export default function OnlineGame({ userId }: { userId: string }) {
   }
   const label = (id: string | null | undefined) => options.find(o => o.id === id)?.label ?? 'Seçenek';
   const seconds = game?.session.ends_at ? Math.max(0,Math.ceil((Date.parse(game.session.ends_at)-now)/1000)) : null;
+  if (tournament?.status === 'paused') {
+    return <section className="rounded-2xl border-2 border-[#20202A] bg-[#FFF1C9] p-5" role="status">
+      <h2 className="text-xl font-extrabold">Turnuva duraklatıldı</h2>
+      <p>{tournament.pauseReason === 'insufficient_players' ? 'Yeterli oyuncu kalmadı. Turnuva en fazla 5 dakika bekleyecek.' : 'Bir oyuncunun bağlantısı koptu. Yeniden bağlanması bekleniyor.'}</p>
+      {tournament.pauseDeadlineAt && <p>Bekleme bitişi: {new Date(tournament.pauseDeadlineAt).toLocaleTimeString('tr-TR')}</p>}
+    </section>;
+  }
   return <section className="flex flex-col gap-4 rounded-2xl border-2 border-[#20202A] bg-white p-5 shadow-[4px_4px_0px_#20202A]">
     {error && <p role="alert">{error}</p>}
     {room.status === 'completed' ? <><h2 className="text-2xl font-extrabold">🏆 Kazanan: {label(tournament?.winnerOptionId)}</h2>{room.hostId === userId && <><Button disabled={busy} onClick={() => void mutate('restart_tournament',{p_room_id:room.id,p_keep_options:true})}>Aynı seçeneklerle tekrar oyna</Button><Button variant="outline" disabled={busy} onClick={() => void mutate('restart_tournament',{p_room_id:room.id,p_keep_options:false})}>Yeni seçeneklerle oyna</Button></>}</> : <><h2 className="text-xl font-extrabold">Canlı turnuva</h2><p>{tournament?.completedMatches ?? 0}/{tournament?.totalMatches ?? 0} eşleşme tamamlandı</p>{game ? <><p>Oylama {game.session.attempt_number} · {seconds === null ? 'Süresiz' : `${seconds} sn`}</p><p>{game.session.submitted_votes_count} oy verildi</p>{game.previousResult && <p role="status" className="rounded-lg bg-[#FFF1C9] p-3">{game.previousResult === 'tie' ? 'Beraberlik! Yeniden oy verin.' : 'Hiç oy verilmedi. Oylama yeniden başladı.'}</p>}{game.voted ? <p role="status">Oyun kaydedildi. Diğer oyuncular bekleniyor.</p> : <>

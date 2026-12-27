@@ -51,7 +51,7 @@ export default function LobbyPage({
   const room = roomDetails.room;
   const player = roomDetails.players.find((item) => item.userId === user?.id);
   const [lobbyBusy, setLobbyBusy] = useState(false);
-  const canLeave = player?.status === 'active' && (room.status === 'waiting' || room.status === 'completed') && !isRefreshing && !lobbyBusy;
+  const canLeave = (player?.status === 'active' || player?.status === 'disconnected') && (room.status === 'waiting' || room.status === 'completed' || room.status === 'playing') && !isRefreshing && !lobbyBusy;
   const { isLeaving, error: leaveError, leaveRoom, clearError } = useLeaveRoom(room.id, user?.id, canLeave, () => navigate(ROUTES.ONLINE, { replace: true }));
   const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
   const target = `${user?.id}:${room.id}:${room.hostId}:${room.status}`;
@@ -212,7 +212,7 @@ export default function LobbyPage({
         <Button variant="danger" fullWidth disabled={!canLeave || isLeaving} onClick={() => { clearError(); setConfirmTarget(target); }}>
           {isLeaving ? 'Ayrılınıyor...' : 'Odadan Ayrıl'}
         </Button>
-        {room.status === 'playing' && <p className="text-sm text-[#66616E]">Turnuva sırasında ayrılma henüz desteklenmiyor.</p>}
+        {room.status === 'playing' && <p className="text-sm text-[#66616E]">Ayrılırsan bu turnuvaya tekrar katılamazsın.</p>}
         <LeaveRoomConfirmModal isOpen={confirmTarget === target} room={room} isHost={room.hostId === user?.id} isLeaving={isLeaving} canLeaveRoom={canLeave} onCancel={() => setConfirmTarget(null)} onConfirm={() => { setConfirmTarget(null); void leaveRoom(); }} />
         <p className="text-center text-xs text-[#66616E]">
           Online Arena'ya dönmek odadan ayrılmanı sağlamaz.

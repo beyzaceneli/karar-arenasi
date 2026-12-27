@@ -29,6 +29,10 @@ function getLeaveRoomDescription(
 ): string {
   const roomName = `"${room.name}"`;
 
+  if (room.status === 'playing') {
+    return 'Bu turnuvadan ayrılacaksın ve tekrar katılamayacaksın. ' + (isHost ? 'Oda sahipliği uygun oyuncuya devredilecek. ' : '') + 'Emin misin?';
+  }
+
   if (isHost) {
     return (
       `${roomName} odasından ayrılmak üzeresin. ` +
@@ -74,7 +78,8 @@ export default function LeaveRoomConfirmModal({
     !isLeaving &&
     (
       room.status === 'waiting' ||
-      room.status === 'completed'
+      room.status === 'completed' ||
+      room.status === 'playing'
     );
 
   function handleConfirm(): void {
