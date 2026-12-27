@@ -5,6 +5,7 @@ import {
   Navigate,
   useNavigate,
   useLocation,
+  Link,
 } from 'react-router-dom';
 
 import ModeSelectionPage from './pages/ModeSelectionPage';
@@ -18,6 +19,7 @@ import NotFoundPage from './pages/NotFoundPage';
 import CreateRoomPage from './pages/CreateRoomPage';
 import JoinRoomPage from './pages/JoinRoomPage';
 import LobbyPage from './pages/LobbyPage';
+import ProfilePage from './pages/ProfilePage';
 
 import AuthGuard from './routes/guards/AuthGuard';
 import GuestGuard from './routes/guards/GuestGuard';
@@ -210,6 +212,8 @@ function App() {
           path={ROUTES.ONLINE}
           element={
             <AuthGuard>
+              <>
+              <div className="mx-auto flex max-w-5xl justify-end px-4 pt-3"><Link className="rounded-lg border-2 border-[#20202A] bg-[#F0E7FF] px-4 py-2 font-bold" to={ROUTES.PROFILE}>Profilim</Link></div>
               <OnlineHomePage
                 onBack={goHome}
                 onLogin={goAuth}
@@ -220,9 +224,12 @@ function App() {
                 onJoinRoom={goJoinRoom}
                 onReturnToRoom={handleReturnToRoom}
               />
+              </>
             </AuthGuard>
           }
         />
+
+        <Route path={ROUTES.PROFILE} element={<AuthGuard><ProfilePage onBack={goOnline} onUpgrade={goUpgradeAccount} /></AuthGuard>} />
 
         {/* Oda oluşturma */}
         <Route

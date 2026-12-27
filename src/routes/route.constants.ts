@@ -4,6 +4,7 @@ export const ROUTES = {
   SOLO: '/solo',
   AUTH: '/auth',
   ONLINE: '/online',
+  PROFILE: '/profile',
   CREATE_ROOM: '/online/create',
   JOIN_ROOM: '/online/join',
   ROOM: '/online/room/:roomId',

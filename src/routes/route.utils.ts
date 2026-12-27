@@ -8,6 +8,7 @@ import {
 
 const ALLOWED_RETURN_PATHS = new Set<string>([
   ROUTES.ONLINE,
+  ROUTES.PROFILE,
   ROUTES.CREATE_ROOM,
   ROUTES.JOIN_ROOM,
 ]);
