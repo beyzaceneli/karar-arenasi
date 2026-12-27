@@ -94,3 +94,13 @@ export function clearGuestUpgrade(): boolean {
     GUEST_UPGRADE_STORAGE_KEY
   );
 }
+
+export function matchesGuestUpgrade(
+  expected: GuestUpgradeState | null,
+  actual: GuestUpgradeState | null
+): boolean {
+  return expected !== null && actual !== null &&
+    expected.userId === actual.userId &&
+    expected.email === actual.email &&
+    expected.startedAt === actual.startedAt;
+}

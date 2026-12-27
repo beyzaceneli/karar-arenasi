@@ -1,3 +1,4 @@
+import AuthCaptcha from './AuthCaptcha';
 
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -66,6 +67,8 @@ function RegisterForm({
     useState('');
 
   const submittingRef = useRef(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
@@ -108,12 +111,17 @@ function RegisterForm({
       return;
     }
 
+    if (!captchaToken) {
+      setFormError('Lütfen güvenlik doğrulamasını tamamla.');
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 
     try {
       const { data, error } =
         await authService.register({
+          captchaToken,
           username: username.trim(),
           email: email.trim(),
           password,
@@ -144,6 +152,8 @@ function RegisterForm({
         getAuthErrorMessage(error)
       );
     } finally {
+      setCaptchaToken('');
+      setCaptchaAttempt(n => n + 1);
       submittingRef.current = false;
       setIsSubmitting(false);
     }
@@ -433,11 +443,13 @@ function RegisterForm({
             </div>
           )}
 
+          <AuthCaptcha key={captchaAttempt} onToken={setCaptchaToken} />
+
           <Button
             type="submit"
             variant="primary"
             fullWidth
-            disabled={isSubmitting}
+            disabled={isSubmitting || !captchaToken}
           >
             {isSubmitting ? (
               <span

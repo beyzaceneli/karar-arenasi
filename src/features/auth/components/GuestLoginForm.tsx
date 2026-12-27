@@ -1,3 +1,4 @@
+import AuthCaptcha from './AuthCaptcha';
 
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -47,6 +48,8 @@ function GuestLoginForm({
     useState(false);
 
   const submittingRef = useRef(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
@@ -66,6 +69,10 @@ function GuestLoginForm({
 
     if (validationError) return;
 
+    if (!captchaToken) {
+      setFormError('Lütfen güvenlik doğrulamasını tamamla.');
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
 
@@ -74,6 +81,7 @@ function GuestLoginForm({
     try {
       const { data, error } =
         await authService.loginAsGuest({
+          captchaToken,
           username: username.trim(),
         });
 
@@ -102,6 +110,8 @@ function GuestLoginForm({
         getAuthErrorMessage(error)
       );
     } finally {
+      setCaptchaToken('');
+      setCaptchaAttempt(n => n + 1);
       submittingRef.current = false;
       setIsSubmitting(false);
     }
@@ -262,11 +272,13 @@ function GuestLoginForm({
             </div>
           )}
 
+          <AuthCaptcha key={captchaAttempt} onToken={setCaptchaToken} />
+
           <Button
             type="submit"
             variant="secondary"
             fullWidth
-            disabled={isSubmitting}
+            disabled={isSubmitting || !captchaToken}
           >
             <span
               className="flex items-center

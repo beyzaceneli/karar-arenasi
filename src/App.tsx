@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 
 import {
   Routes,
@@ -8,19 +9,20 @@ import {
   Link,
 } from 'react-router-dom';
 
-import ModeSelectionPage from './pages/ModeSelectionPage';
-import SoloGamePage from './pages/SoloGamePage';
-import AuthPage from './pages/AuthPage';
-import OnlineHomePage from './pages/OnlineHomePage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
-import UpgradeAccountPage from './pages/UpgradeAccountPage';
-import NotFoundPage from './pages/NotFoundPage';
+const ModeSelectionPage = lazy(() => import('./pages/ModeSelectionPage'));
+const SoloGamePage = lazy(() => import('./pages/SoloGamePage'));
+const AuthPage = lazy(() => import('./pages/AuthPage'));
+const OnlineHomePage = lazy(() => import('./pages/OnlineHomePage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
+const UpgradeAccountPage = lazy(() => import('./pages/UpgradeAccountPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
-import CreateRoomPage from './pages/CreateRoomPage';
-import JoinRoomPage from './pages/JoinRoomPage';
-import LobbyPage from './pages/LobbyPage';
-import ProfilePage from './pages/ProfilePage';
+const CreateRoomPage = lazy(() => import('./pages/CreateRoomPage'));
+const JoinRoomPage = lazy(() => import('./pages/JoinRoomPage'));
+const LobbyPage = lazy(() => import('./pages/LobbyPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 
+import AuthLoading from './routes/guards/AuthLoading';
 import AuthGuard from './routes/guards/AuthGuard';
 import GuestGuard from './routes/guards/GuestGuard';
 import RecoveryGuard from './routes/guards/RecoveryGuard';
@@ -170,6 +172,7 @@ function App() {
 
   return (
     <div className="min-h-dvh bg-[#FFF9F0] text-[#20202A]">
+      <Suspense fallback={<AuthLoading />}>
       <Routes>
         {/* Ana menü */}
         <Route
@@ -308,6 +311,7 @@ function App() {
           element={<NotFoundPage />}
         />
       </Routes>
+      </Suspense>
     </div>
   );
 }

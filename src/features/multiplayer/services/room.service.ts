@@ -194,6 +194,8 @@ function handleServiceError<T>(
 
   if (code === 'P0001') {
     switch (message) {
+      case 'rate_limited':
+        return failure('RATE_LIMITED', 'Çok fazla davet kodu denedin. Bir dakika bekle.');
       case 'invalid_option':
         return failure('INVALID_OPTION', 'Seçenek 1–50 karakter olmalı.');
       case 'option_limit':
@@ -785,6 +787,10 @@ async function joinRoom(
     }
 
     const result = row as Record<string, unknown>;
+
+    if (typeof result.error_code === 'string') {
+      return handleServiceError({ code: 'P0001', message: result.error_code });
+    }
 
     if (
       typeof result.room_id !== 'string' ||

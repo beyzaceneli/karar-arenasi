@@ -9,6 +9,18 @@ export default defineConfig({
     tailwindcss(),
   ],
 
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "supabase", test: /node_modules[\\/]@supabase[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
+
   test: {
     environment: 'jsdom',
     globals: false,

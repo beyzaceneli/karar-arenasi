@@ -27,6 +27,7 @@ import type {
 
 import {
   loadGuestUpgrade,
+  matchesGuestUpgrade,
   saveGuestUpgrade,
   clearGuestUpgrade,
 } from '../utils/auth.storage';
@@ -143,7 +144,10 @@ export function AuthProvider({
   const finishGuestUpgrade = useCallback(
     (): boolean => {
       if (
-        guestUpgradeStatus !== 'awaiting_password'
+        guestUpgradeStatus !== 'awaiting_password' ||
+        !matchesGuestUpgrade(guestUpgrade, loadGuestUpgrade()) ||
+        getAuthSnapshot().user?.id !== guestUpgrade?.userId ||
+        getAuthSnapshot().isPasswordRecovery
       ) {
         return false;
       }
@@ -158,7 +162,7 @@ export function AuthProvider({
 
       return true;
     },
-    [guestUpgradeStatus]
+    [guestUpgradeStatus, guestUpgrade]
   );
 
   const cancelGuestUpgrade = useCallback(

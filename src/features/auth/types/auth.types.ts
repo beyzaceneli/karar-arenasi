@@ -2,21 +2,25 @@
 import type { Session, User } from '@supabase/supabase-js';
 
 export interface LoginCredentials {
+  captchaToken?: string;
   email: string;
   password: string;
 }
 
 export interface RegisterCredentials {
+  captchaToken?: string;
   username: string;
   email: string;
   password: string;
 }
 
 export interface GuestCredentials {
+  captchaToken?: string;
   username: string;
 }
 
 export interface ForgotPasswordCredentials {
+  captchaToken?: string;
   email: string;
 }
 

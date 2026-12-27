@@ -1,5 +1,6 @@
 
 import { supabase } from '../../../lib/supabase';
+import { getAuthSnapshot } from '../store/auth.session.store';
 
 import type {
   LoginCredentials,
@@ -18,11 +19,13 @@ export const authService = {
     username,
     email,
     password,
+    captchaToken,
   }: RegisterCredentials) {
     return supabase.auth.signUp({
       email,
       password,
       options: {
+        captchaToken,
         data: {
           username,
         },
@@ -35,18 +38,22 @@ export const authService = {
   async login({
     email,
     password,
+    captchaToken,
   }: LoginCredentials) {
     return supabase.auth.signInWithPassword({
       email,
       password,
+      options: { captchaToken },
     });
   },
 
   async loginAsGuest({
     username,
+    captchaToken,
   }: GuestCredentials) {
     return supabase.auth.signInAnonymously({
       options: {
+        captchaToken,
         data: {
           username,
         },
@@ -74,10 +81,12 @@ export const authService = {
 
   async forgotPassword({
     email,
+    captchaToken,
   }: ForgotPasswordCredentials) {
     return supabase.auth.resetPasswordForEmail(
       email,
       {
+        captchaToken,
         redirectTo:
   `${window.location.origin}${ROUTES.RESET_PASSWORD}`,
       }
@@ -173,6 +182,12 @@ export const authService = {
       };
     }
 
+    const current = getAuthSnapshot();
+    if (current.user?.id !== expectedUserId ||
+        current.isPasswordRecovery ||
+        current.user.email?.trim().toLowerCase() !== expectedEmail.trim().toLowerCase()) {
+      return { data: null, error: { code: 'guest_upgrade_user_mismatch' } };
+    }
     return supabase.auth.updateUser({
       password,
     });
